@@ -13,6 +13,8 @@ import { computeScore } from '../lib/scoring';
 import { RatingSection } from './profile/RatingSection';
 import { SplitReveal } from '../ui/SplitReveal';
 import { Reveal } from '../ui/Reveal';
+import { RuleDraw } from '../ui/RuleDraw';
+import { CountUp } from './profile/CountUp';
 import { ActivityHeatmap } from './progress/ActivityHeatmap';
 import { NewYearCountdown } from '../snow/NewYearCountdown';
 import { ProgressSquare, SquareLegend, STATUS_LEVEL } from './progress/ProgressSquare';
@@ -28,23 +30,26 @@ const VERDICT_TEXT: Record<Verdict, string> = {
 
 const DIFFICULTIES: Difficulty[] = ['easy', 'medium', 'hard'];
 
-const Stat: React.FC<{ value: string; label: string }> = ({ value, label }) => (
-  <div className="snow-ledge flex flex-col gap-3 border-t border-ink py-5 pr-4">
+const Stat: React.FC<{ value: React.ReactNode; label: string; index: number }> = ({ value, label, index }) => (
+  <Reveal index={index} className="snow-ledge flex flex-col gap-3 border-t border-ink py-5 pr-4">
     <span className="num text-[clamp(2.6rem,5vw,4.2rem)]">{value}</span>
     <span className="label">{label}</span>
-  </div>
+  </Reveal>
 );
 
 const SectionHead: React.FC<{ id: string; title: string; link?: { to: string; label: string } }> = ({ id, title, link }) => (
-  <div className="flex items-baseline justify-between gap-4 border-b border-line pb-3">
-    <h2 id={id} className="display text-[1.9rem]">
-      {title}
-    </h2>
-    {link && (
-      <Link to={link.to} className="label link !text-ink">
-        {link.label}
-      </Link>
-    )}
+  <div className="flex flex-col gap-3">
+    <div className="flex items-baseline justify-between gap-4">
+      <h2 id={id} className="display text-[1.9rem]">
+        {title}
+      </h2>
+      {link && (
+        <Link to={link.to} className="label link !text-ink">
+          {link.label}
+        </Link>
+      )}
+    </div>
+    <RuleDraw />
   </div>
 );
 
@@ -111,7 +116,7 @@ export const Dashboard: React.FC = () => {
           {nextLesson ? (
             <Link to={lessonPath(nextLesson.trackId, nextLesson.slug)} className="btn btn-primary self-start">
               {isNew ? 'Start lesson' : 'Continue'}
-              <span aria-hidden="true">→</span>
+              <span aria-hidden="true" className="btn-arrow">→</span>
             </Link>
           ) : (
             <Link to={PAGE_PATHS.curriculum} className="btn btn-secondary self-start">
@@ -137,7 +142,7 @@ export const Dashboard: React.FC = () => {
           {recommendation ? (
             <Link to={`${PAGE_PATHS.code}?problem=${recommendation.problem.id}`} className="btn btn-secondary self-start">
               {recommendation.reason === 'resume' ? 'Resume' : 'Open problem'}
-              <span aria-hidden="true">→</span>
+              <span aria-hidden="true" className="btn-arrow">→</span>
             </Link>
           ) : (
             <Link to={PAGE_PATHS.code} className="btn btn-secondary self-start">
@@ -152,10 +157,10 @@ export const Dashboard: React.FC = () => {
 
       {/* Numbers */}
       <section aria-label="Your numbers" className="grid grid-cols-2 gap-x-6 lg:grid-cols-4">
-        <Stat value={`${streak}`} label="Day streak" />
-        <Stat value={`${doneLessons.size}/${TOTAL_LESSONS}`} label="Lessons done" />
-        <Stat value={`${solvedCount}/${PROBLEMS.length}`} label="Problems solved" />
-        <Stat value={`${activeDays}`} label="Active days" />
+        <Stat index={0} value={<CountUp value={streak} />} label="Day streak" />
+        <Stat index={1} value={<CountUp value={doneLessons.size} suffix={`/${TOTAL_LESSONS}`} />} label="Lessons done" />
+        <Stat index={2} value={<CountUp value={solvedCount} suffix={`/${PROBLEMS.length}`} />} label="Problems solved" />
+        <Stat index={3} value={<CountUp value={activeDays} />} label="Active days" />
       </section>
 
       {/* Activity grid */}
@@ -246,7 +251,7 @@ export const Dashboard: React.FC = () => {
               const p = getProblem(a.problemId);
               const ok = a.verdict === 'accepted';
               return (
-                <li key={a.id} className="grid grid-cols-1 items-baseline gap-x-6 gap-y-1 border-b border-line py-4 sm:grid-cols-[1fr_auto]">
+                <li key={a.id} className="row-proof grid grid-cols-1 items-baseline gap-x-6 gap-y-1 border-b border-line py-4 sm:grid-cols-[1fr_auto]">
                   <Link to={`${PAGE_PATHS.code}?problem=${a.problemId}`} className="display link w-fit text-[1.4rem]">
                     {p?.title ?? a.problemId}
                   </Link>

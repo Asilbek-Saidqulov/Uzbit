@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
+import { AnimatePresence, motion } from 'motion/react';
 import { StatePanel } from '../components/StatePanel';
 import { SplitReveal } from '../ui/SplitReveal';
+import { EASE_PROOF, statusVariants } from '../ui/motion';
 import { PAGE_PATHS, safeNext } from '../lib/routes';
 import { useAuth, type OAuthProvider } from './AuthProvider';
 import { readAuthError, withoutAuthError } from './redirect';
@@ -158,7 +160,11 @@ export const AuthPage: React.FC<{ mode: 'login' | 'signup' }> = ({ mode }) => {
         {isSignup && (
           <ol className="mt-4 flex max-w-sm flex-col">
             {BENEFITS.map((b, i) => (
-              <li key={b} className="grid grid-cols-[2rem_1fr] border-t border-line py-3 text-[0.95rem]">
+              <li
+                key={b}
+                className="enter grid grid-cols-[2rem_1fr] border-t border-line py-3 text-[0.95rem]"
+                style={{ '--i': 5 + i } as React.CSSProperties}
+              >
                 <span className="label tabular-nums">{String(i + 1).padStart(2, '0')}</span>
                 {b}
               </li>
@@ -167,7 +173,7 @@ export const AuthPage: React.FC<{ mode: 'login' | 'signup' }> = ({ mode }) => {
         )}
       </div>
 
-      <div className="flex flex-col gap-7 border-t border-ink pt-8 lg:col-span-5 lg:col-start-8">
+      <div className="enter flex flex-col gap-7 border-t border-ink pt-8 lg:col-span-5 lg:col-start-8" style={{ '--i': 2 } as React.CSSProperties}>
       <div className="flex flex-col gap-3" role="group" aria-label="Continue with another account">
         {PROVIDERS.map((p) => (
           <button key={p.id} type="button" onClick={() => continueWith(p.id)} disabled={busy} className="btn btn-secondary btn-lg w-full">
@@ -220,14 +226,33 @@ export const AuthPage: React.FC<{ mode: 'login' | 'signup' }> = ({ mode }) => {
           )}
         </Field>
 
-        {error && (
-          <p role="alert" className="border-l border-accent py-1 pl-4 text-[0.95rem] text-danger">
-            {error}
-          </p>
-        )}
+        <AnimatePresence mode="wait">
+          {error && (
+            <motion.p
+              key={error}
+              role="alert"
+              variants={statusVariants}
+              initial="initial"
+              animate={{ opacity: 1, y: 0, x: [0, -4, 4, -2, 0], transition: { duration: 0.34, ease: EASE_PROOF } }}
+              exit="exit"
+              className="border-l-2 border-accent py-1 pl-4 text-[0.95rem] text-danger"
+            >
+              {error}
+            </motion.p>
+          )}
+        </AnimatePresence>
 
         <button type="submit" disabled={busy} className="btn btn-primary btn-lg">
-          {busy ? 'Please wait…' : isSignup ? 'Create account' : 'Log in'}
+          {busy ? (
+            <span className="inline-flex items-center gap-2.5">
+              <span aria-hidden="true" className="h-1.5 w-1.5 animate-pulse bg-current" />
+              Please wait…
+            </span>
+          ) : isSignup ? (
+            'Create account'
+          ) : (
+            'Log in'
+          )}
         </button>
 
         <p className="text-[0.95rem] text-muted">

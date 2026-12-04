@@ -1,7 +1,9 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { MathField, type MathFieldHandle } from '@/components/MathField';
+import { popoverVariants, statusVariants } from '@/ui/motion';
 import type { RowStatus } from '@/lib/relation';
 import { PALETTE } from '@/lib/theme';
 import { fitLinear, fitQuadratic, fitExponential, type Point2D, type RegressionResult } from '@/lib/regression';
@@ -453,22 +455,31 @@ function TableBlockItem({
             >
               <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: row.color }} />
             </button>
-            {paletteOpen && (
-              <div className="absolute right-0 top-8 z-30 flex gap-1.5 rounded-none border border-line bg-panel p-2 ">
-                {PALETTE.map((c) => (
-                  <button
-                    key={c}
-                    type="button"
-                    onClick={() => {
-                      onColorChange(c);
-                      setPaletteOpen(false);
-                    }}
-                    className={`btn btn-icon h-5 w-5 ${ row.color === c ? 'ring-2 ring-ink' : 'border-transparent' }`}
-                    style={{ backgroundColor: c }}
-                  />
-                ))}
-              </div>
-            )}
+            <AnimatePresence>
+              {paletteOpen && (
+                <motion.div
+                  key="table-palette"
+                  variants={popoverVariants}
+                  initial="initial"
+                  animate="enter"
+                  exit="exit"
+                  className="absolute right-0 top-8 z-30 flex origin-top-right gap-1.5 rounded-none border border-ink/40 bg-panel p-2"
+                >
+                  {PALETTE.map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      onClick={() => {
+                        onColorChange(c);
+                        setPaletteOpen(false);
+                      }}
+                      className={`btn btn-icon h-5 w-5 ${row.color === c ? 'ring-2 ring-ink' : 'border-transparent'}`}
+                      style={{ backgroundColor: c }}
+                    />
+                  ))}
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
           <button
             type="button"
@@ -711,22 +722,31 @@ function EquationBlockItem({
               >
                 <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: row.color }} />
               </button>
-              {paletteOpen && (
-                <div className="absolute right-0 top-8 z-30 flex gap-1.5 rounded-none border border-line bg-panel p-2 ">
-                  {PALETTE.map((c) => (
-                    <button
-                      key={c}
-                      type="button"
-                      onClick={() => {
-                        onColorChange(c);
-                        setPaletteOpen(false);
-                      }}
-                      className={`btn btn-icon h-5 w-5 ${ row.color === c ? 'ring-2 ring-ink' : 'border-transparent' }`}
-                      style={{ backgroundColor: c }}
-                    />
-                  ))}
-                </div>
-              )}
+              <AnimatePresence>
+                {paletteOpen && (
+                  <motion.div
+                    key="eq-palette"
+                    variants={popoverVariants}
+                    initial="initial"
+                    animate="enter"
+                    exit="exit"
+                    className="absolute right-0 top-8 z-30 flex origin-top-right gap-1.5 rounded-none border border-ink/40 bg-panel p-2"
+                  >
+                    {PALETTE.map((c) => (
+                      <button
+                        key={c}
+                        type="button"
+                        onClick={() => {
+                          onColorChange(c);
+                          setPaletteOpen(false);
+                        }}
+                        className={`btn btn-icon h-5 w-5 ${row.color === c ? 'ring-2 ring-ink' : 'border-transparent'}`}
+                        style={{ backgroundColor: c }}
+                      />
+                    ))}
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
 
             {canDelete && (
@@ -807,68 +827,80 @@ function EquationBlockItem({
       {/* Indented Child Cards */}
       {isValidExplicit && explicitFn && (
         <div className="ml-5 flex flex-col gap-2 border-l-2 border-accent/30 pl-3">
-          {calculus.derivative && (
-            <DerivativeChildCard
-              fn={explicitFn}
-              color={calculus.derivative.color}
-              onClose={toggleDerivative}
-            />
-          )}
+          <AnimatePresence initial={false}>
+            {calculus.derivative && (
+              <motion.div key="deriv-card" variants={statusVariants} initial="initial" animate="enter" exit="exit">
+                <DerivativeChildCard
+                  fn={explicitFn}
+                  color={calculus.derivative.color}
+                  onClose={toggleDerivative}
+                />
+              </motion.div>
+            )}
 
-          {calculus.tangent && (
-            <TangentChildCard
-              fn={explicitFn}
-              x={calculus.tangent.x}
-              color={calculus.tangent.color}
-              onChangeX={(x) =>
-                onUpdateCalculus({
-                  ...calculus,
-                  tangent: { ...calculus.tangent!, x },
-                })
-              }
-              onClose={toggleTangent}
-            />
-          )}
+            {calculus.tangent && (
+              <motion.div key="tangent-card" variants={statusVariants} initial="initial" animate="enter" exit="exit">
+                <TangentChildCard
+                  fn={explicitFn}
+                  x={calculus.tangent.x}
+                  color={calculus.tangent.color}
+                  onChangeX={(x) =>
+                    onUpdateCalculus({
+                      ...calculus,
+                      tangent: { ...calculus.tangent!, x },
+                    })
+                  }
+                  onClose={toggleTangent}
+                />
+              </motion.div>
+            )}
 
-          {/* Perpendicular / Normal Line Child Card */}
-          {calculus.perpendicular && (
-            <PerpendicularChildCard
-              fn={explicitFn}
-              x={calculus.perpendicular.x}
-              color={calculus.perpendicular.color}
-              onChangeX={(x) =>
-                onUpdateCalculus({
-                  ...calculus,
-                  perpendicular: { ...calculus.perpendicular!, x },
-                })
-              }
-              onClose={togglePerpendicular}
-            />
-          )}
+            {/* Perpendicular / Normal Line Child Card */}
+            {calculus.perpendicular && (
+              <motion.div key="perp-card" variants={statusVariants} initial="initial" animate="enter" exit="exit">
+                <PerpendicularChildCard
+                  fn={explicitFn}
+                  x={calculus.perpendicular.x}
+                  color={calculus.perpendicular.color}
+                  onChangeX={(x) =>
+                    onUpdateCalculus({
+                      ...calculus,
+                      perpendicular: { ...calculus.perpendicular!, x },
+                    })
+                  }
+                  onClose={togglePerpendicular}
+                />
+              </motion.div>
+            )}
 
-          {/* Inverse / Reverse Function Child Card */}
-          {calculus.inverse && (
-            <InverseChildCard
-              color={calculus.inverse.color}
-              onClose={toggleInverse}
-            />
-          )}
+            {/* Inverse / Reverse Function Child Card */}
+            {calculus.inverse && (
+              <motion.div key="inv-card" variants={statusVariants} initial="initial" animate="enter" exit="exit">
+                <InverseChildCard
+                  color={calculus.inverse.color}
+                  onClose={toggleInverse}
+                />
+              </motion.div>
+            )}
 
-          {calculus.integral && (
-            <IntegralChildCard
-              fn={explicitFn}
-              a={calculus.integral.a}
-              b={calculus.integral.b}
-              color={calculus.integral.color}
-              onChangeBounds={(a, b) =>
-                onUpdateCalculus({
-                  ...calculus,
-                  integral: { ...calculus.integral!, a, b },
-                })
-              }
-              onClose={toggleIntegral}
-            />
-          )}
+            {calculus.integral && (
+              <motion.div key="int-card" variants={statusVariants} initial="initial" animate="enter" exit="exit">
+                <IntegralChildCard
+                  fn={explicitFn}
+                  a={calculus.integral.a}
+                  b={calculus.integral.b}
+                  color={calculus.integral.color}
+                  onChangeBounds={(a, b) =>
+                    onUpdateCalculus({
+                      ...calculus,
+                      integral: { ...calculus.integral!, a, b },
+                    })
+                  }
+                  onClose={toggleIntegral}
+                />
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
       )}
     </div>

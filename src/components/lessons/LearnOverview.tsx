@@ -5,6 +5,7 @@ import { lessonPath } from '../../lib/routes';
 import { lessonStatus } from '../../lib/progress';
 import { useProgressData } from '../../lib/ProgressProvider';
 import { Reveal } from '../../ui/Reveal';
+import { CountUp } from '../profile/CountUp';
 import { StaticSquare, STATUS_LEVEL } from '../progress/ProgressSquare';
 
 const STATUS_TEXT = { todo: 'not started', tried: 'in progress', done: 'done' } as const;
@@ -18,10 +19,10 @@ export const LearnOverview: React.FC = () => {
 
   return (
     <div className="flex flex-col gap-14">
-      <div className="flex flex-wrap items-end justify-between gap-6 border-b border-ink pb-6">
+      <div className="enter flex flex-wrap items-end justify-between gap-6 border-b border-ink pb-6" style={{ '--i': 1 } as React.CSSProperties}>
         <div className="flex flex-col gap-4">
           <span className="num text-[2.4rem]">
-            {doneLessons.size} <span className="text-muted">of</span> {TOTAL_LESSONS}
+            <CountUp value={doneLessons.size} /> <span className="text-muted">of</span> {TOTAL_LESSONS}
             <span className="label ml-3 align-middle">lessons done</span>
           </span>
           <div className="flex max-w-[34rem] flex-wrap gap-1" aria-hidden="true">
@@ -33,7 +34,7 @@ export const LearnOverview: React.FC = () => {
         {next ? (
           <Link to={lessonPath(next.trackId, next.slug)} className="btn btn-primary btn-lg !h-auto min-h-12 max-w-full !whitespace-normal py-3 text-left sm:text-center">
             {started ? 'Continue' : 'Start with'}: {next.title}
-            <span aria-hidden="true">→</span>
+            <span aria-hidden="true" className="btn-arrow">→</span>
           </Link>
         ) : (
           <span className="label !text-ink">Every lesson complete</span>
@@ -68,7 +69,7 @@ export const LearnOverview: React.FC = () => {
                     <Reveal as="li" key={lesson.id} index={Math.min(li, 4)} className="border-t border-line first:border-t-0 lg:first:border-t">
                       <Link
                         to={lessonPath(lesson.trackId, lesson.slug)}
-                        className="grid grid-cols-[1rem_1fr_auto] items-center gap-4 py-4 transition-[padding] duration-700 ease-[var(--ease)] hover:pl-3"
+                        className="row-proof grid grid-cols-[1rem_1fr_auto] items-center gap-4 py-4"
                       >
                         <StaticSquare level={STATUS_LEVEL[status]} />
                         <span className="display text-[1.35rem] sm:text-[1.55rem]">{lesson.title}</span>

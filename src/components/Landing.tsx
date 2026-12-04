@@ -7,8 +7,10 @@ import { PROBLEMS } from '../judge/data/problems';
 import { LANGUAGE_META } from '../judge/types';
 import { lessonPath, PAGE_PATHS } from '../lib/routes';
 import { Reveal } from '../ui/Reveal';
+import { RuleDraw } from '../ui/RuleDraw';
 import { SplitReveal } from '../ui/SplitReveal';
 import { Magnetic } from '../ui/Magnetic';
+import { CountUp } from './profile/CountUp';
 import { LandingLab } from './landing/LandingLab';
 import { NewYearCountdown } from '../snow/NewYearCountdown';
 
@@ -24,7 +26,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
 const Folio: React.FC<{ n: string; name: string }> = ({ n, name }) => (
   <p className="label flex items-center gap-4">
     <span className="!text-ink tabular-nums">{n}</span>
-    <span aria-hidden="true" className="h-px w-10 bg-line" />
+    <RuleDraw className="!w-10 shrink-0" />
     {name}
   </p>
 );
@@ -60,11 +62,11 @@ export const Landing: React.FC = () => {
   const path = firstTrack.lessons.slice(0, 5);
   const sample = PROBLEMS.filter((p) => p.tests.some((t) => t.example)).slice(0, 5);
 
-  const facts: [string, string][] = [
-    [String(TRACKS.length), 'learning paths'],
-    [String(TOTAL_LESSONS), 'short lessons'],
-    [String(PROBLEMS.length), 'coding problems'],
-    [String(Object.keys(LANGUAGE_META).length), 'programming languages'],
+  const facts: [number, string][] = [
+    [TRACKS.length, 'learning paths'],
+    [TOTAL_LESSONS, 'short lessons'],
+    [PROBLEMS.length, 'coding problems'],
+    [Object.keys(LANGUAGE_META).length, 'programming languages'],
   ];
 
   // With accounts on, the way in is to sign up. Without a backend, there is nothing to sign up to.
@@ -119,7 +121,7 @@ export const Landing: React.FC = () => {
               <Magnetic>
                 <Link to={primary.to} className="btn btn-primary btn-lg">
                   {primary.label}
-                  <span aria-hidden="true">→</span>
+                  <span aria-hidden="true" className="btn-arrow">→</span>
                 </Link>
               </Magnetic>
               <Link to={secondary.to} className="btn btn-secondary btn-lg">
@@ -133,7 +135,9 @@ export const Landing: React.FC = () => {
           <dl className="enter snow-ledge grid grid-cols-2 border-t border-line" style={{ '--i': 6 } as React.CSSProperties}>
             {facts.map(([value, label], i) => (
               <div key={label} className={`flex flex-col gap-2 border-b border-line py-5 ${i % 2 === 0 ? 'border-r pr-5' : 'pl-5'}`}>
-                <dd className="num order-1 text-[3.2rem]">{value}</dd>
+                <dd className="num order-1 text-[3.2rem]">
+                  <CountUp value={value} />
+                </dd>
                 <dt className="label order-2">{label}</dt>
               </div>
             ))}
@@ -142,28 +146,26 @@ export const Landing: React.FC = () => {
           </div>
         </div>
 
-        <div className="flex flex-col gap-4">
+        <Reveal className="flex flex-col gap-4">
           <p className="label flex items-center gap-4">
             <span className="!text-ink">Plate 01</span>
-            <span aria-hidden="true" className="h-px w-10 bg-line" />
+            <RuleDraw className="!w-10 shrink-0" />
             Drag a slider. The curve and the program change together.
           </p>
           <LandingLab />
-        </div>
+        </Reveal>
       </section>
 
       {/* 01 Learn: a real path, with real lessons */}
       <section aria-labelledby="learn-heading" className="grid gap-12 lg:grid-cols-12">
         <Reveal className="flex flex-col gap-6 lg:col-span-5 lg:sticky lg:top-32 lg:self-start">
           <Folio n="01" name="Learn" />
-          <h2 id="learn-heading" className="display text-[clamp(2.4rem,4.6vw,4rem)]">
-            One idea per lesson.
-          </h2>
+          <SplitReveal as="h2" id="learn-heading" text="One idea per lesson." inView className="display block text-[clamp(2.4rem,4.6vw,4rem)]" />
           <p className="max-w-[40ch] text-[1.02rem] text-muted">
             Each lesson gives you something to move and a question to check that it landed. Work down a path, or jump to what you need this week.
           </p>
           <Link to={PAGE_PATHS.curriculum} className="btn btn-secondary self-start">
-            See all {TOTAL_LESSONS} lessons <span aria-hidden="true">→</span>
+            See all {TOTAL_LESSONS} lessons <span aria-hidden="true" className="btn-arrow">→</span>
           </Link>
         </Reveal>
 
@@ -182,7 +184,7 @@ export const Landing: React.FC = () => {
               <Reveal as="li" key={lesson.id} index={i} className="border-b border-line">
                 <Link
                   to={lessonPath(lesson.trackId, lesson.slug)}
-                  className="group grid grid-cols-[2.5rem_1fr_auto] items-baseline gap-3 py-5 transition-[padding] duration-700 ease-[var(--ease)] hover:pl-3"
+                  className="row-proof group grid grid-cols-[2.5rem_1fr_auto] items-baseline gap-3 py-5"
                 >
                   <span className="label tabular-nums">{pad(i + 1)}</span>
                   <span className="display text-[1.6rem] sm:text-[1.9rem]">{lesson.title}</span>
@@ -201,26 +203,24 @@ export const Landing: React.FC = () => {
             <Folio n="02" name="Explore" />
           </div>
           <div className="flex flex-col gap-5 lg:col-span-7">
-            <h2 id="explore-heading" className="display text-[clamp(2.4rem,4.6vw,4rem)]">
-              Every shape, from every side.
-            </h2>
+            <SplitReveal as="h2" id="explore-heading" text="Every shape, from every side." inView className="display block text-[clamp(2.4rem,4.6vw,4rem)]" />
             <p className="max-w-[52ch] text-[1.02rem] text-muted">
               Turn a solid with your mouse or finger. Change an edge or a height and the volume and surface area follow, with each step of the working shown.
             </p>
           </div>
         </Reveal>
-        <Suspense fallback={<div className="tone-night aspect-[2/1] w-full border border-line bg-panel" aria-hidden="true" />}>
-          <SolidShowcase />
-        </Suspense>
+        <Reveal>
+          <Suspense fallback={<div className="tone-night aspect-[2/1] w-full border border-line bg-panel" aria-hidden="true" />}>
+            <SolidShowcase />
+          </Suspense>
+        </Reveal>
       </section>
 
       {/* 03 Practice: the terminal */}
       <section aria-labelledby="practice-heading" className="grid gap-12 lg:grid-cols-12">
         <Reveal className="order-1 flex flex-col gap-6 lg:order-2 lg:col-span-5 lg:col-start-8">
           <Folio n="03" name="Practice" />
-          <h2 id="practice-heading" className="display text-[clamp(2.4rem,4.6vw,4rem)]">
-            Run it. Read the error.
-          </h2>
+          <SplitReveal as="h2" id="practice-heading" text="Run it. Read the error." inView className="display block text-[clamp(2.4rem,4.6vw,4rem)]" />
           <p className="max-w-[40ch] text-[1.02rem] text-muted">The terminal prints what a real one prints, so you learn to read errors the way programmers do.</p>
           <ol className="flex flex-col">
             {[
@@ -228,14 +228,14 @@ export const Landing: React.FC = () => {
               'Click a line in the error and the editor jumps to it.',
               'Wrong lines are underlined in your code, where you wrote them.',
             ].map((t, i) => (
-              <li key={t} className="grid grid-cols-[2rem_1fr] gap-2 border-t border-line py-3 text-[0.95rem]">
+              <Reveal as="li" key={t} index={i} className="grid grid-cols-[2rem_1fr] gap-2 border-t border-line py-3 text-[0.95rem]">
                 <span className="label tabular-nums">{pad(i + 1)}</span>
                 {t}
-              </li>
+              </Reveal>
             ))}
           </ol>
           <Link to={PAGE_PATHS.code} className="btn btn-secondary self-start">
-            Open the coding practice <span aria-hidden="true">→</span>
+            Open the coding practice <span aria-hidden="true" className="btn-arrow">→</span>
           </Link>
         </Reveal>
 
@@ -250,7 +250,7 @@ export const Landing: React.FC = () => {
               <Reveal as="li" key={p.id} index={i} className="border-b border-line">
                 <Link
                   to={`${PAGE_PATHS.code}?problem=${p.id}`}
-                  className="grid grid-cols-[1fr_auto] items-center gap-4 py-4 transition-[padding] duration-700 ease-[var(--ease)] hover:pl-3"
+                  className="row-proof group grid grid-cols-[1fr_auto] items-center gap-4 py-4"
                 >
                   <span className="display text-[1.4rem]">{p.title}</span>
                   <span className="label flex items-center gap-3">
@@ -272,16 +272,21 @@ export const Landing: React.FC = () => {
       </section>
 
       {/* Close */}
-      <section aria-labelledby="final-heading" className="border-t border-ink pt-10">
+      <section aria-labelledby="final-heading" className="relative pt-10">
+        <RuleDraw strong className="mb-10" />
         <Reveal className="flex flex-col items-start gap-10">
-          <h2 id="final-heading" className="display max-w-[18ch] text-[clamp(2.8rem,7vw,6.5rem)] leading-[0.92]">
-            Your first lesson takes about {TRACKS[0].lessons[0].minutes} minutes.
-          </h2>
+          <SplitReveal
+            as="h2"
+            id="final-heading"
+            inView
+            text={`Your first lesson takes about ${TRACKS[0].lessons[0].minutes} minutes.`}
+            className="display block max-w-[18ch] text-[clamp(2.8rem,7vw,6.5rem)] leading-[0.92]"
+          />
           <div className="flex flex-col gap-3 sm:flex-row">
             <Magnetic>
               <Link to={primary.to} className="btn btn-primary btn-lg">
                 {primary.label}
-                <span aria-hidden="true">→</span>
+                <span aria-hidden="true" className="btn-arrow">→</span>
               </Link>
             </Magnetic>
             <Link to={secondary.to} className="btn btn-secondary btn-lg">

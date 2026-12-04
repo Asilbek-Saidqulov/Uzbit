@@ -1,7 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { LayoutGroup, motion } from 'motion/react';
 import { StatePanel } from './StatePanel.tsx';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { TRANSITION_LAYOUT } from '../ui/motion';
 
 export type GeometryPreset = 'dual_polyhedron' | 'torus_knot' | 'vector_gimbal';
 
@@ -475,14 +477,35 @@ export const ThreeHeroScene: React.FC = () => {
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border border-line bg-panel px-5 py-3">
           <div className="flex items-center">
             <span className="label mr-3">Model</span>
-            <div className="-mx-[0.7rem] flex">
-              <button type="button" onClick={() => setActivePreset('dual_polyhedron')} aria-pressed={activePreset === 'dual_polyhedron'} className="tab">
-                Dual polyhedron
-              </button>
-              <button type="button" onClick={() => setActivePreset('torus_knot')} aria-pressed={activePreset === 'torus_knot'} className="tab">
-                Parametric knot
-              </button>
-            </div>
+            <LayoutGroup id="three-preset-tabs">
+              <div className="-mx-[0.7rem] flex">
+                {([
+                  { id: 'dual_polyhedron', label: 'Dual polyhedron' },
+                  { id: 'torus_knot', label: 'Parametric knot' },
+                ] as const).map((preset) => {
+                  const active = activePreset === preset.id;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => setActivePreset(preset.id)}
+                      aria-pressed={active}
+                      className="tab tab-motion"
+                    >
+                      {preset.label}
+                      {active && (
+                        <motion.span
+                          layoutId="three-preset-rule"
+                          aria-hidden="true"
+                          transition={TRANSITION_LAYOUT}
+                          className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-ink"
+                        />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </LayoutGroup>
           </div>
 
           <label className="flex items-center gap-3">

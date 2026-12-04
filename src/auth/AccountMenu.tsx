@@ -46,7 +46,7 @@ export const AccountMenu: React.FC = () => {
         to={username ? profilePath(username) : PAGE_PATHS.dashboard}
         title={username ?? user.email ?? 'Your dashboard'}
         aria-label={username ? `Your profile, ${username}` : 'Your dashboard'}
-        className="label flex h-8 w-8 items-center justify-center border border-ink/35 !text-ink transition-colors duration-500 hover:bg-ink hover:!text-canvas"
+        className="label flex h-8 w-8 items-center justify-center border border-ink/35 !text-ink transition-all duration-500 ease-[var(--ease)] hover:border-ink hover:bg-ink hover:!text-canvas active:scale-95"
       >
         {initial}
       </Link>

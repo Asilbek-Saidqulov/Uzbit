@@ -1,9 +1,13 @@
 import React, { useEffect, useRef } from 'react';
 
 interface RevealProps extends React.HTMLAttributes<HTMLElement> {
-  as?: 'div' | 'section' | 'li' | 'article' | 'p';
-  /** Position in a stagger: each step waits 80ms longer. */
+  as?: 'div' | 'section' | 'li' | 'article' | 'p' | 'aside' | 'footer';
+  /** Position in a stagger: each step waits 75ms longer. */
   index?: number;
+  /** Additional base delay in milliseconds. */
+  delay?: number;
+  /** Reveal style: 'lift' (default fade + rise), 'clip' (editorial mask wipe), or 'fade'. */
+  variant?: 'lift' | 'clip' | 'fade';
 }
 
 /**
@@ -11,7 +15,16 @@ interface RevealProps extends React.HTMLAttributes<HTMLElement> {
  * IntersectionObserver is missing, the content is simply visible. Focus reveals it too,
  * so keyboard users never land on something invisible.
  */
-export const Reveal: React.FC<RevealProps> = ({ as: Tag = 'div', index = 0, className, style, children, ...rest }) => {
+export const Reveal: React.FC<RevealProps> = ({
+  as: Tag = 'div',
+  index = 0,
+  delay = 0,
+  variant = 'lift',
+  className,
+  style,
+  children,
+  ...rest
+}) => {
   const ref = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -29,16 +42,25 @@ export const Reveal: React.FC<RevealProps> = ({ as: Tag = 'div', index = 0, clas
           io.disconnect();
         }
       },
-      { rootMargin: '0px 0px -8% 0px', threshold: 0.05 }
+      { rootMargin: '0px 0px -6% 0px', threshold: 0.04 }
     );
     io.observe(el);
     el.addEventListener('focusin', show, { once: true });
-    return () => io.disconnect();
+    return () => {
+      io.disconnect();
+      el.removeEventListener('focusin', show);
+    };
   }, []);
 
   const Component = Tag as React.ElementType;
   return (
-    <Component ref={ref} data-reveal="" className={className} style={{ ...style, '--i': index } as React.CSSProperties} {...rest}>
+    <Component
+      ref={ref}
+      data-reveal={variant}
+      className={className}
+      style={{ ...style, '--i': index, '--d': `${delay}ms` } as React.CSSProperties}
+      {...rest}
+    >
       {children}
     </Component>
   );

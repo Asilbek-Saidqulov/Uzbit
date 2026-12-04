@@ -1,9 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
 import { CodeEditor, type JumpTarget } from './CodeEditor';
 import { commandFor, Terminal, type TermEntry } from './Terminal';
 import { Magnetic } from '@/ui/Magnetic';
 import { Scramble } from '@/ui/Scramble';
 import { SplitReveal } from '@/ui/SplitReveal';
+import { EASE_EXIT, EASE_PROOF, TRANSITION_LAYOUT, viewVariants } from '@/ui/motion';
 import { cancelRun, NATIVE_RUNNER_CONFIGURED, runProgram } from '../engine/runner';
 import { judgeCode, runCustom } from '../engine/judge';
 import { loadPanelHeight, savePanelHeight, type Attempt } from '../storage';
@@ -363,131 +365,168 @@ export const SolveView: React.FC<SolveViewProps> = ({
         />
       )}
       {/* ----- Left: the brief, on paper ----- */}
-      {showDescription && (
-        <section className={`jw-brief tone-paper ${wide ? 'is-wide' : ''}`} aria-label="Problem statement">
-          <div className="jw-tabs" role="group" aria-label="Statement">
-            {(['description', 'hint'] as const).map((t) => (
-              <button
-                key={t}
-                type="button"
-                aria-pressed={leftTab === t}
-                onClick={() => setLeftTab(t)}
-                className="jw-tab"
-              >
-                {t === 'description' ? 'Statement' : 'Hint'}
-              </button>
-            ))}
-            {/* On a phone the editor sits below the statement; this takes you straight to it. */}
-            <button
-              type="button"
-              onClick={() => rightRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-              className="jw-link ml-auto self-center lg:hidden"
-            >
-              Editor <span aria-hidden="true">↓</span>
-            </button>
-          </div>
-
-          <div className="jw-brief-body">
-            {leftTab === 'description' ? (
-              <>
-                <div className="jw-kicker">
-                  <span>
-                    № <b>{problem.code}</b>
-                  </span>
-                  {solved && <span className="jw-solved">Solved</span>}
-                </div>
-
-                <SplitReveal as="h1" className="jw-h1" text={problem.title} />
-
-                <div className="jw-meta enter" style={{ '--i': 2 } as React.CSSProperties}>
-                  <span className="jw-meter">
-                    <span aria-hidden="true">
-                      {[1, 2, 3].map((n) => (
-                        <i key={n} className={n <= level ? 'on' : ''} />
-                      ))}
-                    </span>
-                    {problem.difficulty}
-                  </span>
-                  <span>{problem.timeLimitMs} ms</span>
-                  <span>{problem.memoryMb} MB</span>
-                  {problem.tags.length > 0 && <span>{problem.tags.join(' / ')}</span>}
-                </div>
-
-                <div className="enter" style={{ '--i': 3 } as React.CSSProperties}>
-                  <p className="jw-lede">{lede}</p>
-                  {rest.length > 0 && (
-                    <div className="jw-prose">
-                      {rest.map((p, i) => (
-                        <p key={i}>{p}</p>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                <div className="jw-row enter" style={{ '--i': 4 } as React.CSSProperties}>
-                  <h3>
-                    <span>01</span>Input
-                  </h3>
-                  <p>{problem.inputSpec}</p>
-                </div>
-                <div className="jw-row enter" style={{ '--i': 5 } as React.CSSProperties}>
-                  <h3>
-                    <span>02</span>Output
-                  </h3>
-                  <p>{problem.outputSpec}</p>
-                </div>
-
-                {examples.length > 0 && (
-                  <div className="jw-row enter" style={{ '--i': 6 } as React.CSSProperties}>
-                    <h3>
-                      <span>03</span>
-                      {examples.length > 1 ? 'Examples' : 'Example'}
-                    </h3>
-                    <div>
-                      {examples.map((ex, i) => (
-                        <div key={i} className="jw-io">
-                          <div>
-                            <div className="jw-io-head">
-                              <span>input.txt</span>
-                              <button type="button" onClick={() => copy(`in${i}`, ex.input)} aria-label="Copy example input" className="jw-link">
-                                <Scramble text={copied === `in${i}` ? 'Copied' : 'Copy'} auto={copied === `in${i}`} />
-                              </button>
-                            </div>
-                            <pre>{ex.input}</pre>
-                          </div>
-                          <div>
-                            <div className="jw-io-head">
-                              <span>output.txt</span>
-                              <button type="button" onClick={() => copy(`out${i}`, ex.output)} aria-label="Copy example output" className="jw-link">
-                                <Scramble text={copied === `out${i}` ? 'Copied' : 'Copy'} auto={copied === `out${i}`} />
-                              </button>
-                            </div>
-                            <pre>{ex.output}</pre>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </>
-            ) : (
-              <div className="jw-hint">
-                <SplitReveal as="h2" text="Stuck?" />
-                {hintShown ? (
-                  <p className="jw-lede">{problem.hint}</p>
-                ) : (
-                  <>
-                    <p>Give it one more honest try first. A hint is most useful once you have an idea that failed.</p>
-                    <button type="button" onClick={() => setHintShown(true)} className="btn">
-                      Show the hint
+      <AnimatePresence initial={false}>
+        {showDescription && (
+          <motion.section
+            key="jw-brief-panel"
+            initial={wide ? { opacity: 0, x: -18 } : false}
+            animate={{ opacity: 1, x: 0, transition: { duration: 0.34, ease: EASE_PROOF } }}
+            exit={{ opacity: 0, x: -12, transition: { duration: 0.18, ease: EASE_EXIT } }}
+            className={`jw-brief tone-paper ${wide ? 'is-wide' : ''}`}
+            aria-label="Problem statement"
+          >
+            <LayoutGroup id="jw-brief-tabs">
+              <div className="jw-tabs" role="group" aria-label="Statement">
+                {(['description', 'hint'] as const).map((t) => {
+                  const active = leftTab === t;
+                  return (
+                    <button
+                      key={t}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setLeftTab(t)}
+                      className="jw-tab jw-tab-motion"
+                    >
+                      {t === 'description' ? 'Statement' : 'Hint'}
+                      {active && (
+                        <motion.span
+                          layoutId="jw-brief-rule"
+                          aria-hidden="true"
+                          transition={TRANSITION_LAYOUT}
+                          className="pointer-events-none absolute inset-x-0 bottom-[-1px] h-px bg-ink"
+                        />
+                      )}
                     </button>
-                  </>
-                )}
+                  );
+                })}
+                {/* On a phone the editor sits below the statement; this takes you straight to it. */}
+                <button
+                  type="button"
+                  onClick={() => rightRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                  className="jw-link ml-auto self-center lg:hidden"
+                >
+                  Editor <span aria-hidden="true">↓</span>
+                </button>
               </div>
-            )}
-          </div>
-        </section>
-      )}
+            </LayoutGroup>
+
+            <div className="jw-brief-body">
+              <AnimatePresence mode="wait" initial={false}>
+                {leftTab === 'description' ? (
+                  <motion.div
+                    key="brief-description"
+                    variants={viewVariants}
+                    initial="initial"
+                    animate="enter"
+                    exit="exit"
+                  >
+                    <div className="jw-kicker">
+                      <span>
+                        № <b>{problem.code}</b>
+                      </span>
+                      {solved && <span className="jw-solved">Solved</span>}
+                    </div>
+
+                    <SplitReveal as="h1" className="jw-h1" text={problem.title} />
+
+                    <div className="jw-meta enter" style={{ '--i': 2 } as React.CSSProperties}>
+                      <span className="jw-meter">
+                        <span aria-hidden="true">
+                          {[1, 2, 3].map((n) => (
+                            <i key={n} className={n <= level ? 'on' : ''} />
+                          ))}
+                        </span>
+                        {problem.difficulty}
+                      </span>
+                      <span>{problem.timeLimitMs} ms</span>
+                      <span>{problem.memoryMb} MB</span>
+                      {problem.tags.length > 0 && <span>{problem.tags.join(' / ')}</span>}
+                    </div>
+
+                    <div className="enter" style={{ '--i': 3 } as React.CSSProperties}>
+                      <p className="jw-lede">{lede}</p>
+                      {rest.length > 0 && (
+                        <div className="jw-prose">
+                          {rest.map((p, i) => (
+                            <p key={i}>{p}</p>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="jw-row enter" style={{ '--i': 4 } as React.CSSProperties}>
+                      <h3>
+                        <span>01</span>Input
+                      </h3>
+                      <p>{problem.inputSpec}</p>
+                    </div>
+                    <div className="jw-row enter" style={{ '--i': 5 } as React.CSSProperties}>
+                      <h3>
+                        <span>02</span>Output
+                      </h3>
+                      <p>{problem.outputSpec}</p>
+                    </div>
+
+                    {examples.length > 0 && (
+                      <div className="jw-row enter" style={{ '--i': 6 } as React.CSSProperties}>
+                        <h3>
+                          <span>03</span>
+                          {examples.length > 1 ? 'Examples' : 'Example'}
+                        </h3>
+                        <div>
+                          {examples.map((ex, i) => (
+                            <div key={i} className="jw-io">
+                              <div>
+                                <div className="jw-io-head">
+                                  <span>input.txt</span>
+                                  <button type="button" onClick={() => copy(`in${i}`, ex.input)} aria-label="Copy example input" className="jw-link">
+                                    <Scramble text={copied === `in${i}` ? 'Copied' : 'Copy'} auto={copied === `in${i}`} />
+                                  </button>
+                                </div>
+                                <pre>{ex.input}</pre>
+                              </div>
+                              <div>
+                                <div className="jw-io-head">
+                                  <span>output.txt</span>
+                                  <button type="button" onClick={() => copy(`out${i}`, ex.output)} aria-label="Copy example output" className="jw-link">
+                                    <Scramble text={copied === `out${i}` ? 'Copied' : 'Copy'} auto={copied === `out${i}`} />
+                                  </button>
+                                </div>
+                                <pre>{ex.output}</pre>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </motion.div>
+                ) : (
+                  <motion.div
+                    key="brief-hint"
+                    variants={viewVariants}
+                    initial="initial"
+                    animate="enter"
+                    exit="exit"
+                    className="jw-hint"
+                  >
+                    <SplitReveal as="h2" text="Stuck?" />
+                    {hintShown ? (
+                      <p className="jw-lede">{problem.hint}</p>
+                    ) : (
+                      <>
+                        <p>Give it one more honest try first. A hint is most useful once you have an idea that failed.</p>
+                        <button type="button" onClick={() => setHintShown(true)} className="btn">
+                          Show the hint
+                        </button>
+                      </>
+                    )}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+          </motion.section>
+        )}
+      </AnimatePresence>
 
       {/* ----- Right: the work surface, in the dark ----- */}
       <section ref={rightRef} className="jw-work tone-night" aria-label="Editor and results">
@@ -579,113 +618,156 @@ export const SolveView: React.FC<SolveViewProps> = ({
           className="jw-sash"
         />
         <div style={{ height: panelH }} className="jw-panel">
-          <div className="jw-tabs" role="group" aria-label="Results">
-            {bottomTabs.map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                aria-pressed={bottomTab === key}
-                onClick={() => setBottomTab(key)}
-                className="jw-tab"
-              >
-                {label}
-                {key === 'attempts' && <sup>{pad(attemptsForProblem.length)}</sup>}
-              </button>
-            ))}
-          </div>
+          <LayoutGroup id="jw-bottom-tabs">
+            <div className="jw-tabs" role="group" aria-label="Results">
+              {bottomTabs.map(([key, label]) => {
+                const active = bottomTab === key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setBottomTab(key)}
+                    className="jw-tab jw-tab-motion"
+                  >
+                    {label}
+                    {key === 'attempts' && <sup>{pad(attemptsForProblem.length)}</sup>}
+                    {active && (
+                      <motion.span
+                        layoutId="jw-bottom-rule"
+                        aria-hidden="true"
+                        transition={TRANSITION_LAYOUT}
+                        className="pointer-events-none absolute inset-x-0 bottom-[-1px] h-px bg-ink"
+                      />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </LayoutGroup>
 
           <div className={`jw-panel-body ${bottomTab === 'terminal' ? 'is-term' : 'is-scroll'}`}>
-            {bottomTab === 'terminal' && (
-              <Terminal
-                entries={session}
-                running={busy ? runningCommand ?? commandFor(language) : null}
-                language={language}
-                onClear={() => setSession([])}
-                onJump={jump}
-              />
-            )}
+            <AnimatePresence mode="wait" initial={false}>
+              {bottomTab === 'terminal' && (
+                <motion.div
+                  key="tab-terminal"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1, transition: { duration: 0.22, ease: EASE_PROOF } }}
+                  exit={{ opacity: 0, transition: { duration: 0.12, ease: EASE_EXIT } }}
+                  className="h-full"
+                >
+                  <Terminal
+                    entries={session}
+                    running={busy ? runningCommand ?? commandFor(language) : null}
+                    language={language}
+                    onClear={() => setSession([])}
+                    onJump={jump}
+                  />
+                </motion.div>
+              )}
 
-            {bottomTab === 'tests' && (
-              <div>
-                <div className="jw-seg" role="group" aria-label="Test case">
-                  {examples.map((_, i) => (
-                    <button key={i} type="button" onClick={() => setSelected(i)} className={selected === i ? 'is-on' : ''}>
-                      Test {pad(i + 1)}
+              {bottomTab === 'tests' && (
+                <motion.div
+                  key="tab-tests"
+                  variants={viewVariants}
+                  initial="initial"
+                  animate="enter"
+                  exit="exit"
+                >
+                  <div className="jw-seg" role="group" aria-label="Test case">
+                    {examples.map((_, i) => (
+                      <button key={i} type="button" onClick={() => setSelected(i)} className={selected === i ? 'is-on' : ''}>
+                        Test {pad(i + 1)}
+                      </button>
+                    ))}
+                    <button type="button" onClick={() => setSelected('custom')} className={selected === 'custom' ? 'is-on' : ''}>
+                      Custom
                     </button>
+                  </div>
+
+                  {selected === 'custom' ? (
+                    <div className="jw-fields">
+                      <label className="jw-field">
+                        <span className="jw-label">Input · input.txt</span>
+                        <textarea
+                          value={customInput}
+                          onChange={(e) => setCustomInput(e.target.value)}
+                          spellCheck={false}
+                          rows={5}
+                          placeholder="Whatever your program should read"
+                        />
+                      </label>
+                      <div className="jw-field">
+                        <span className="jw-label">Output · output.txt</span>
+                        <Pre bad={customRaw !== null && customRaw.kind !== 'ok'}>
+                          {customRaw ? (customRaw.kind === 'ok' ? customRaw.stdout || '(no output)' : customRaw.error || customRaw.kind) : 'Press Run to see the output.'}
+                        </Pre>
+                      </div>
+                    </div>
+                  ) : examples[selected as number] ? (
+                    <div className="jw-fields">
+                      <div className="jw-field">
+                        <span className="jw-label">Input · input.txt</span>
+                        <Pre>{examples[selected as number].input}</Pre>
+                      </div>
+                      <div className="jw-field">
+                        <span className="jw-label">Expected · output.txt</span>
+                        <Pre>{examples[selected as number].output}</Pre>
+                      </div>
+                    </div>
+                  ) : null}
+                </motion.div>
+              )}
+
+              {bottomTab === 'result' && (
+                <motion.div
+                  key="tab-result"
+                  variants={viewVariants}
+                  initial="initial"
+                  animate="enter"
+                  exit="exit"
+                >
+                  <ResultPanel
+                    busy={busy}
+                    stopped={stopped}
+                    lastAction={lastAction}
+                    report={report}
+                    reportKey={reportKey}
+                    customRaw={customRaw}
+                    language={language}
+                    onSwitchLanguage={() => onLanguageChange('python')}
+                    onRetry={onRun}
+                  />
+                </motion.div>
+              )}
+
+              {bottomTab === 'attempts' && (
+                <motion.div
+                  key="tab-attempts"
+                  variants={viewVariants}
+                  initial="initial"
+                  animate="enter"
+                  exit="exit"
+                >
+                  {attemptsForProblem.length === 0 && (
+                    <Notice title="Nothing submitted yet." body="Submit judges every test. Each attempt is kept here so you can compare them." />
+                  )}
+                  {attemptsForProblem.map((a, i) => (
+                    <div key={a.id} className={`jw-attempt ${a.verdict === 'accepted' ? '' : 'bad'}`} style={{ '--i': i } as React.CSSProperties}>
+                      <span className="word">{VERDICT_LABEL[a.verdict]}</span>
+                      <span className="dim">{LANGUAGE_META[a.language].label}</span>
+                      <span>
+                        {a.passed}/{a.total}
+                      </span>
+                      <span className="dim">{stamp.format(a.at)}</span>
+                      <button type="button" onClick={() => onRestoreAttempt(a)} className="jw-link" style={{ gridColumn: '1 / -1', justifySelf: 'start' }}>
+                        Load this code
+                      </button>
+                    </div>
                   ))}
-                  <button type="button" onClick={() => setSelected('custom')} className={selected === 'custom' ? 'is-on' : ''}>
-                    Custom
-                  </button>
-                </div>
-
-                {selected === 'custom' ? (
-                  <div className="jw-fields">
-                    <label className="jw-field">
-                      <span className="jw-label">Input · input.txt</span>
-                      <textarea
-                        value={customInput}
-                        onChange={(e) => setCustomInput(e.target.value)}
-                        spellCheck={false}
-                        rows={5}
-                        placeholder="Whatever your program should read"
-                      />
-                    </label>
-                    <div className="jw-field">
-                      <span className="jw-label">Output · output.txt</span>
-                      <Pre bad={customRaw !== null && customRaw.kind !== 'ok'}>
-                        {customRaw ? (customRaw.kind === 'ok' ? customRaw.stdout || '(no output)' : customRaw.error || customRaw.kind) : 'Press Run to see the output.'}
-                      </Pre>
-                    </div>
-                  </div>
-                ) : examples[selected as number] ? (
-                  <div className="jw-fields">
-                    <div className="jw-field">
-                      <span className="jw-label">Input · input.txt</span>
-                      <Pre>{examples[selected as number].input}</Pre>
-                    </div>
-                    <div className="jw-field">
-                      <span className="jw-label">Expected · output.txt</span>
-                      <Pre>{examples[selected as number].output}</Pre>
-                    </div>
-                  </div>
-                ) : null}
-              </div>
-            )}
-
-            {bottomTab === 'result' && (
-              <ResultPanel
-                busy={busy}
-                stopped={stopped}
-                lastAction={lastAction}
-                report={report}
-                reportKey={reportKey}
-                customRaw={customRaw}
-                language={language}
-                onSwitchLanguage={() => onLanguageChange('python')}
-                onRetry={onRun}
-              />
-            )}
-
-            {bottomTab === 'attempts' && (
-              <div>
-                {attemptsForProblem.length === 0 && (
-                  <Notice title="Nothing submitted yet." body="Submit judges every test. Each attempt is kept here so you can compare them." />
-                )}
-                {attemptsForProblem.map((a, i) => (
-                  <div key={a.id} className={`jw-attempt ${a.verdict === 'accepted' ? '' : 'bad'}`} style={{ '--i': i } as React.CSSProperties}>
-                    <span className="word">{VERDICT_LABEL[a.verdict]}</span>
-                    <span className="dim">{LANGUAGE_META[a.language].label}</span>
-                    <span>
-                      {a.passed}/{a.total}
-                    </span>
-                    <span className="dim">{stamp.format(a.at)}</span>
-                    <button type="button" onClick={() => onRestoreAttempt(a)} className="jw-link" style={{ gridColumn: '1 / -1', justifySelf: 'start' }}>
-                      Load this code
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
         </div>
       </section>

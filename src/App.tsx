@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { AnimatePresence, LayoutGroup, MotionConfig, motion, useMotionValueEvent, useScroll } from 'motion/react';
 import { KaTeX } from './components/KaTeX.tsx';
 import { expressionToTex } from './lib/tex.ts';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
@@ -20,6 +21,7 @@ import { ProfilePage } from './components/profile/ProfilePage.tsx';
 import { LearnOverview } from './components/lessons/LearnOverview.tsx';
 import { LessonPage } from './components/lessons/LessonPage.tsx';
 import { Scramble } from './ui/Scramble.tsx';
+import { TRANSITION_LAYOUT, pageVariants } from './ui/motion.ts';
 import { getLesson, getTrack, nextIncompleteLesson } from './data/mathLessons.ts';
 import { NAV_GROUPS, sectionTabsFor } from './lib/navGroups.ts';
 import { useProgressData } from './lib/ProgressProvider.tsx';
@@ -65,6 +67,13 @@ export default function App() {
   const route = resolveRoute(location.pathname);
   const activeTab = route?.tab ?? null;
   const setActiveTab = useCallback((tab: AppTab) => navigate(pathForTab(tab)), [navigate]);
+
+  const { scrollY, scrollYProgress } = useScroll();
+  const [scrolled, setScrolled] = useState(false);
+  useMotionValueEvent(scrollY, 'change', (latest) => {
+    const next = latest > 16;
+    if (next !== scrolled) setScrolled(next);
+  });
 
   // Scroll to the top whenever the page changes.
   useEffect(() => {
@@ -114,148 +123,186 @@ export default function App() {
   const lessonCrumbs = lesson ? { trackTitle: getTrack(lesson.trackId)?.title ?? '', lessonTitle: lesson.title } : undefined;
   // Moving between lessons is a page change, so it gets a fresh page.
   const pageKey = activeTab === 'lesson' || activeTab === 'profile' ? location.pathname : activeTab;
+  const showReadingProgress = !isInstrument(activeTab) && activeTab !== 'login' && activeTab !== 'signup';
 
   return (
-    <div className={`tone-${tone} relative flex min-h-screen flex-col overflow-x-hidden`}>
-      <a
-        href="#main"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:bg-accent focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-accent-ink"
-      >
-        Skip to content
-      </a>
+    <MotionConfig reducedMotion="user">
+      <div className={`tone-${tone} relative flex min-h-screen flex-col overflow-x-hidden`}>
+        <a
+          href="#main"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:bg-accent focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-accent-ink"
+        >
+          Skip to content
+        </a>
 
-      {/* Masthead */}
-      <header className="sticky top-0 z-50 h-14 border-b border-line bg-canvas">
-        <div className="container-shell flex h-full items-center justify-between gap-3">
-          <Link to={PAGE_PATHS.overview} className="group flex shrink-0 items-baseline" title="Uzbit home">
-            <span className="display text-[1.7rem] leading-none">Uzbit</span>
-            <span
+        {/* Masthead */}
+        <header
+          className={`sticky top-0 z-50 h-14 border-b bg-canvas transition-colors duration-500 ease-[var(--ease)] ${
+            scrolled ? 'border-ink/25' : 'border-line'
+          }`}
+        >
+          <div className="container-shell flex h-full items-center justify-between gap-3">
+            <Link to={PAGE_PATHS.overview} className="group flex shrink-0 items-baseline" title="Uzbit home">
+              <span className="display text-[1.7rem] leading-none transition-transform duration-500 ease-[var(--ease)] group-active:scale-[0.97]">
+                Uzbit
+              </span>
+              <span
+                aria-hidden="true"
+                className="snow-dust ml-[3px] inline-block h-[7px] w-[7px] bg-accent transition-transform duration-700 ease-[var(--ease)] group-hover:rotate-90 group-hover:scale-110"
+              />
+            </Link>
+
+            {/* Main navigation (phones use the bottom bar instead) */}
+            <LayoutGroup id="masthead-nav">
+              <nav aria-label="Main" className="hidden min-w-0 items-center sm:flex">
+                {NAV_GROUPS.map((group) => {
+                  const active = group.tabs.includes(activeTab);
+                  return (
+                    <button
+                      key={group.id}
+                      type="button"
+                      aria-label={group.label}
+                      onClick={() => setActiveTab(group.tabs[0])}
+                      aria-current={active ? 'page' : undefined}
+                      className="tab tab-motion h-14"
+                    >
+                      <Scramble text={group.label} />
+                      {active && (
+                        <motion.span
+                          layoutId="masthead-nav-rule"
+                          aria-hidden="true"
+                          transition={TRANSITION_LAYOUT}
+                          className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-ink"
+                        />
+                      )}
+                    </button>
+                  );
+                })}
+              </nav>
+            </LayoutGroup>
+
+            <AccountMenu />
+          </div>
+
+          {/* Razor-thin reading progress hairline on long-form pages */}
+          {showReadingProgress && (
+            <motion.span
               aria-hidden="true"
-              className="snow-dust ml-[3px] inline-block h-[7px] w-[7px] bg-accent transition-transform duration-700 ease-[var(--ease)] group-hover:rotate-90"
+              style={{ scaleX: scrollYProgress }}
+              className="pointer-events-none absolute inset-x-0 bottom-[-1px] h-px origin-left bg-accent/80"
             />
-          </Link>
-
-          {/* Main navigation (phones use the bottom bar instead) */}
-          <nav aria-label="Main" className="hidden min-w-0 items-center sm:flex">
-            {NAV_GROUPS.map((group) => {
-              const active = group.tabs.includes(activeTab);
-              return (
-                <button
-                  key={group.id}
-                  type="button"
-                  aria-label={group.label}
-                  onClick={() => setActiveTab(group.tabs[0])}
-                  aria-current={active ? 'page' : undefined}
-                  className="tab h-14"
-                >
-                  <Scramble text={group.label} />
-                </button>
-              );
-            })}
-          </nav>
-
-          <AccountMenu />
-        </div>
-      </header>
-
-      {/* Where you are, and the tools in this section */}
-      <Breadcrumb
-        activeTab={activeTab}
-        onNavigateTab={setActiveTab}
-        graphExpression={liveExpression || graphExpressions[0]}
-        lesson={lessonCrumbs}
-        sectionTabs={sectionTabsFor(activeTab)}
-      />
-
-      <main
-        id="main"
-        key={pageKey}
-        className={
-          activeTab === 'code'
-            ? 'page-enter relative z-10 flex w-full max-w-none flex-1 flex-col p-0'
-            : 'page-enter container-shell relative z-10 flex w-full flex-1 flex-col gap-10 py-8 lg:py-12'
-        }
-      >
-        <ErrorBoundary onHome={() => setActiveTab('overview')}>
-          {activeTab === 'overview' && <Landing />}
-
-          {activeTab === 'dashboard' && <Dashboard />}
-
-          {activeTab === 'profile' && route?.username && <ProfilePage username={route.username} />}
-
-          {activeTab === 'login' && <AuthPage mode="login" />}
-          {activeTab === 'signup' && <AuthPage mode="signup" />}
-
-          {activeTab === 'curriculum' && (
-            <div className="flex flex-col gap-10">
-              <PageHead kicker="Learn" title="Learning paths">
-                Short lessons. Each has something to move and a question to check. Take them in order, or start wherever you are curious.
-              </PageHead>
-              <LearnOverview />
-            </div>
           )}
+        </header>
 
-          {activeTab === 'track' && route?.trackId && <TrackRedirect trackId={route.trackId} />}
+        {/* Where you are, and the tools in this section */}
+        <Breadcrumb
+          activeTab={activeTab}
+          onNavigateTab={setActiveTab}
+          graphExpression={liveExpression || graphExpressions[0]}
+          lesson={lessonCrumbs}
+          sectionTabs={sectionTabsFor(activeTab)}
+        />
 
-          {activeTab === 'lesson' && route?.trackId && route.lessonSlug && <LessonPage trackId={route.trackId} slug={route.lessonSlug} />}
-
-          {activeTab === 'reference' && <FormulaReference onPlotInGraphing={handlePlotInGraphing} />}
-
-          {activeTab === 'graphing' && (
-            <div className="flex flex-col gap-8">
-              {backLink && (
-                <Link to={backLink.path} className="label link self-start !text-ink">
-                  <span aria-hidden="true">←</span> Back to {backLink.label}
-                </Link>
-              )}
-              <PageHead
-                kicker="Explore / Graph"
-                title="Graph a function"
-                aside={
-                  <div className="flex flex-col gap-2 md:items-end">
-                    <span className="label">Current function</span>
-                    <span className="border-b border-ink/35 pb-1 text-[1.05rem] tabular-nums">
-                      <KaTeX math={expressionToTex(liveExpression || graphExpressions[0] || '')} />
-                    </span>
-                  </div>
-                }
+        <main
+          id="main"
+          className={
+            activeTab === 'code'
+              ? 'relative z-10 flex w-full max-w-none flex-1 flex-col p-0'
+              : 'container-shell relative z-10 flex w-full flex-1 flex-col gap-10 py-8 lg:py-12'
+          }
+        >
+          <ErrorBoundary onHome={() => setActiveTab('overview')}>
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={pageKey}
+                variants={pageVariants}
+                initial="initial"
+                animate="enter"
+                exit="exit"
+                className="flex flex-1 flex-col"
               >
-                Type an equation. See its slope, a tangent line and the area under the curve. Drag a point and the numbers follow.
-              </PageHead>
+                {activeTab === 'overview' && <Landing />}
 
-              {/* The instrument */}
-              <div className="h-[calc(100vh-10rem)] min-h-[720px] w-full overflow-hidden border border-line bg-panel">
-                <GraphingLab theme="dark" initialExpressions={graphExpressions} onPrimaryExpressionChange={setLiveExpression} />
-              </div>
-            </div>
-          )}
+                {activeTab === 'dashboard' && <Dashboard />}
 
-          {activeTab === 'geometry' && (
-            <div className="flex flex-col gap-8">
-              <PageHead kicker="Explore / Geometry" title="Geometry calculator">
-                Areas, volumes and lengths for flat shapes and solids. Turn the solid, change any length, and every step of the working is shown.
-              </PageHead>
-              <GeometryCalculator />
-            </div>
-          )}
+                {activeTab === 'profile' && route?.username && <ProfilePage username={route.username} />}
 
-          {activeTab === 'threed' && (
-            <div className="flex flex-col gap-8">
-              <PageHead kicker="Explore / Solids" title="3D shapes">
-                Drag to turn a shape. Switch between solid and wireframe to see how the faces meet.
-              </PageHead>
-              <ThreeHeroScene />
-            </div>
-          )}
+                {activeTab === 'login' && <AuthPage mode="login" />}
+                {activeTab === 'signup' && <AuthPage mode="signup" />}
 
-          {activeTab === 'code' && <CodeLearningSpace />}
-        </ErrorBoundary>
-      </main>
+                {activeTab === 'curriculum' && (
+                  <div className="flex flex-col gap-10">
+                    <PageHead kicker="Learn" title="Learning paths">
+                      Short lessons. Each has something to move and a question to check. Take them in order, or start wherever you are curious.
+                    </PageHead>
+                    <LearnOverview />
+                  </div>
+                )}
 
-      <Footer tone={preferredTone} onToneChange={changeTone} snow={snow} onSnowChange={changeSnow} />
-      {snow && <FirstSnow calm={isInstrument(activeTab)} />}
-      {snow && showCaption && <SnowCaption onDone={finishCaption} />}
-      <MobileNav groups={NAV_GROUPS} activeTab={activeTab} onSelect={setActiveTab} />
-    </div>
+                {activeTab === 'track' && route?.trackId && <TrackRedirect trackId={route.trackId} />}
+
+                {activeTab === 'lesson' && route?.trackId && route.lessonSlug && <LessonPage trackId={route.trackId} slug={route.lessonSlug} />}
+
+                {activeTab === 'reference' && <FormulaReference onPlotInGraphing={handlePlotInGraphing} />}
+
+                {activeTab === 'graphing' && (
+                  <div className="flex flex-col gap-8">
+                    {backLink && (
+                      <Link to={backLink.path} className="group label link self-start !text-ink">
+                        <span aria-hidden="true" className="btn-arrow btn-arrow-left">←</span> Back to {backLink.label}
+                      </Link>
+                    )}
+                    <PageHead
+                      kicker="Explore / Graph"
+                      title="Graph a function"
+                      aside={
+                        <div className="flex flex-col gap-2 md:items-end">
+                          <span className="label">Current function</span>
+                          <span className="border-b border-ink/35 pb-1 text-[1.05rem] tabular-nums">
+                            <KaTeX math={expressionToTex(liveExpression || graphExpressions[0] || '')} />
+                          </span>
+                        </div>
+                      }
+                    >
+                      Type an equation. See its slope, a tangent line and the area under the curve. Drag a point and the numbers follow.
+                    </PageHead>
+
+                    {/* The instrument */}
+                    <div className="h-[calc(100vh-10rem)] min-h-[720px] w-full overflow-hidden border border-line bg-panel">
+                      <GraphingLab theme="dark" initialExpressions={graphExpressions} onPrimaryExpressionChange={setLiveExpression} />
+                    </div>
+                  </div>
+                )}
+
+                {activeTab === 'geometry' && (
+                  <div className="flex flex-col gap-8">
+                    <PageHead kicker="Explore / Geometry" title="Geometry calculator">
+                      Areas, volumes and lengths for flat shapes and solids. Turn the solid, change any length, and every step of the working is shown.
+                    </PageHead>
+                    <GeometryCalculator />
+                  </div>
+                )}
+
+                {activeTab === 'threed' && (
+                  <div className="flex flex-col gap-8">
+                    <PageHead kicker="Explore / Solids" title="3D shapes">
+                      Drag to turn a shape. Switch between solid and wireframe to see how the faces meet.
+                    </PageHead>
+                    <ThreeHeroScene />
+                  </div>
+                )}
+
+                {activeTab === 'code' && <CodeLearningSpace />}
+              </motion.div>
+            </AnimatePresence>
+          </ErrorBoundary>
+        </main>
+
+        <Footer tone={preferredTone} onToneChange={changeTone} snow={snow} onSnowChange={changeSnow} />
+        {snow && <FirstSnow calm={isInstrument(activeTab)} />}
+        {snow && showCaption && <SnowCaption onDone={finishCaption} />}
+        <MobileNav groups={NAV_GROUPS} activeTab={activeTab} onSelect={setActiveTab} />
+      </div>
+    </MotionConfig>
   );
 }

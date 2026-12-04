@@ -1,7 +1,9 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { DEFAULT_BBOX, GRAPH_COLORS, type Theme } from '@/lib/theme';
+import { popoverVariants } from '@/ui/motion';
 import { formatNumber } from '@/lib/format';
 import type { Drawable } from '@/lib/relation';
 import { identifyPointsOfInterest, sampleSegments, differentiate, type KeyPoint } from '@/lib/analysis';
@@ -696,80 +698,91 @@ export default function GraphCanvas({
       <div ref={containerRef} className="relative h-full w-full touch-none" />
 
       {/* Unified Point & Curve Inspector Card */}
-      {activeCard && cardPos && (
-        <div
-          id="canvas-inspector-card"
-          className="pointer-events-auto absolute z-30 flex flex-col gap-1.5 rounded-none border border-line bg-panel/95 p-3 text-xs transition-all"
-          style={{
-            left: cardPos.left,
-            top: cardPos.top,
-            transform: isNearTop ? 'translate(-50%, 15px)' : 'translate(-50%, -125%)',
-          }}
-          onClick={(e) => e.stopPropagation()}
-        >
-          <div className="flex items-center justify-between gap-4">
-            <span className="font-bold" style={{ color: activeCard.color }}>
-              {activeCard.title}
-            </span>
-            <div className="flex items-center gap-1.5">
-              <span className="text-[10px] text-muted">{activeCard.tag}</span>
-              <button
-                type="button"
-                onClick={() => setActiveCard(null)}
-                aria-label="Close"
-                className="btn btn-icon grid h-5 w-5 place-items-center"
-              >
-                ×
-              </button>
-            </div>
-          </div>
-
-          <p className="font-sans tabular-nums text-sm font-bold text-ink">
-            ({formatNumber(activeCard.x)}, {formatNumber(activeCard.y)})
-            {activeCard.slope !== undefined && (
-              <span className="ml-2 font-normal text-muted">· Slope m = {formatNumber(activeCard.slope)}</span>
-            )}
-          </p>
-
-          <p className="text-[11px] text-muted">{activeCard.subtitle}</p>
-
-          <div className="mt-1 flex items-center gap-1.5 border-t border-line/60 pt-1.5">
-            {activeCard.parentFunctionId && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (activeCard.parentFunctionId) {
-                      onAddTangentAt?.(activeCard.parentFunctionId, activeCard.x);
-                    }
-                  }}
-                  className="btn btn-secondary btn-sm py-1"
-                >
-                  [+ Tangent Line]
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (activeCard.parentFunctionId) {
-                      onAddPerpendicularAt?.(activeCard.parentFunctionId, activeCard.x);
-                    }
-                  }}
-                  className="btn btn-secondary btn-sm py-1"
-                >
-                  [+ Normal Line]
-                </button>
-              </>
-            )}
-            <button
-              type="button"
-              onClick={() => onInspectPoint?.(activeCard.x, activeCard.y)}
-              className="btn btn-secondary btn-sm py-1"
+      <AnimatePresence>
+        {activeCard && cardPos && (
+          <div
+            key="inspector-card-anchor"
+            className="pointer-events-auto absolute z-30"
+            style={{
+              left: cardPos.left,
+              top: cardPos.top,
+              transform: isNearTop ? 'translate(-50%, 15px)' : 'translate(-50%, -125%)',
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <motion.div
+              id="canvas-inspector-card"
+              variants={popoverVariants}
+              initial="initial"
+              animate="enter"
+              exit="exit"
+              className="flex flex-col gap-1.5 rounded-none border border-ink/40 bg-panel/95 p-3 text-xs"
             >
-              [+ Inspect]
-            </button>
+              <div className="flex items-center justify-between gap-4">
+                <span className="font-bold" style={{ color: activeCard.color }}>
+                  {activeCard.title}
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[10px] text-muted">{activeCard.tag}</span>
+                  <button
+                    type="button"
+                    onClick={() => setActiveCard(null)}
+                    aria-label="Close"
+                    className="btn btn-icon grid h-5 w-5 place-items-center"
+                  >
+                    ×
+                  </button>
+                </div>
+              </div>
+
+              <p className="font-sans tabular-nums text-sm font-bold text-ink">
+                ({formatNumber(activeCard.x)}, {formatNumber(activeCard.y)})
+                {activeCard.slope !== undefined && (
+                  <span className="ml-2 font-normal text-muted">· Slope m = {formatNumber(activeCard.slope)}</span>
+                )}
+              </p>
+
+              <p className="text-[11px] text-muted">{activeCard.subtitle}</p>
+
+              <div className="mt-1 flex items-center gap-1.5 border-t border-line/60 pt-1.5">
+                {activeCard.parentFunctionId && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (activeCard.parentFunctionId) {
+                          onAddTangentAt?.(activeCard.parentFunctionId, activeCard.x);
+                        }
+                      }}
+                      className="btn btn-secondary btn-sm py-1"
+                    >
+                      [+ Tangent Line]
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (activeCard.parentFunctionId) {
+                          onAddPerpendicularAt?.(activeCard.parentFunctionId, activeCard.x);
+                        }
+                      }}
+                      className="btn btn-secondary btn-sm py-1"
+                    >
+                      [+ Normal Line]
+                    </button>
+                  </>
+                )}
+                <button
+                  type="button"
+                  onClick={() => onInspectPoint?.(activeCard.x, activeCard.y)}
+                  className="btn btn-secondary btn-sm py-1"
+                >
+                  [+ Inspect]
+                </button>
+              </div>
+            </motion.div>
           </div>
-        </div>
-      )}
+        )}
+      </AnimatePresence>
 
       {/* Viewport Zoom & Reset Controls */}
       <div className="absolute right-3 top-3 flex flex-col overflow-hidden rounded-none border border-line bg-panel/95 ">

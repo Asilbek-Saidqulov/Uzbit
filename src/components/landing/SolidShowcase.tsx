@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { Link } from 'react-router-dom';
+import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
 import type { ShapeId } from '../../geometry3d/models';
 import { PAGE_PATHS } from '../../lib/routes';
+import { EASE_EXIT, EASE_PROOF, TRANSITION_LAYOUT } from '../../ui/motion';
 import {
   cuboidPoly,
   dodecahedronPoly,
@@ -167,28 +169,58 @@ const SolidShowcase: React.FC = () => {
       </div>
       <div className="flex flex-col justify-between gap-10 p-5 sm:p-8 lg:col-span-5">
         <div className="flex flex-col gap-8">
-          <div role="tablist" aria-label="Choose a solid" className="-mx-[0.7rem] flex flex-wrap">
-            {SOLIDS.map((s) => (
-              <button key={s.id} type="button" role="tab" aria-selected={solid === s.id} onClick={() => setSolid(s.id)} className="tab">
-                {s.label}
-              </button>
-            ))}
-          </div>
-          <div>
-            <p className="label">Euler's formula</p>
-            <p className="num mt-3 text-[clamp(2.2rem,4vw,3.4rem)]" aria-live="polite">
-              {facts.v} {'\u2212'} {facts.e} + {facts.f} = {euler}
-            </p>
-            <p className="label mt-2 normal-case tracking-normal">
-              V {'\u2212'} E + F, for the {facts.label.toLowerCase()}
-            </p>
-          </div>
-          <p className="max-w-[44ch] text-[0.98rem] text-muted">
-            {/^[aeiou]/i.test(facts.label) ? 'An' : 'A'} {facts.label.toLowerCase()} has {facts.f} faces, {facts.e} edges and {facts.v} corners. Count them on the solid, then change its edge length in the geometry lab and watch the volume and surface area follow.
-          </p>
+          <LayoutGroup id="solid-showcase-tabs">
+            <div role="tablist" aria-label="Choose a solid" className="-mx-[0.7rem] flex flex-wrap">
+              {SOLIDS.map((s) => {
+                const active = solid === s.id;
+                return (
+                  <button
+                    key={s.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setSolid(s.id)}
+                    className="tab tab-motion"
+                  >
+                    {s.label}
+                    {active && (
+                      <motion.span
+                        layoutId="solid-tab-rule"
+                        aria-hidden="true"
+                        transition={TRANSITION_LAYOUT}
+                        className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-ink"
+                      />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </LayoutGroup>
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={solid}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0, transition: { duration: 0.28, ease: EASE_PROOF } }}
+              exit={{ opacity: 0, y: -4, transition: { duration: 0.14, ease: EASE_EXIT } }}
+              className="flex flex-col gap-8"
+            >
+              <div>
+                <p className="label">Euler's formula</p>
+                <p className="num mt-3 text-[clamp(2.2rem,4vw,3.4rem)]" aria-live="polite">
+                  {facts.v} {'\u2212'} {facts.e} + {facts.f} = {euler}
+                </p>
+                <p className="label mt-2 normal-case tracking-normal">
+                  V {'\u2212'} E + F, for the {facts.label.toLowerCase()}
+                </p>
+              </div>
+              <p className="max-w-[44ch] text-[0.98rem] text-muted">
+                {/^[aeiou]/i.test(facts.label) ? 'An' : 'A'} {facts.label.toLowerCase()} has {facts.f} faces, {facts.e} edges and {facts.v} corners. Count them on the solid, then change its edge length in the geometry lab and watch the volume and surface area follow.
+              </p>
+            </motion.div>
+          </AnimatePresence>
         </div>
         <Link to={PAGE_PATHS.geometry} className="btn btn-secondary self-start">
-          Open the geometry lab <span aria-hidden="true">→</span>
+          Open the geometry lab <span aria-hidden="true" className="btn-arrow">→</span>
         </Link>
       </div>
     </div>

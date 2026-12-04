@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
+import { motion } from 'motion/react';
 import { Terminal, type TermEntry } from '../../judge/components/Terminal';
 import { FAIL_LINE, LAB_FILE, labSource, realRoots, runLab, type LabState } from '../../lib/rootsLab';
+import { EASE_PROOF } from '../../ui/motion';
 
 const X_MIN = -6;
 const X_MAX = 6;
@@ -140,12 +142,17 @@ export const LandingLab: React.FC = () => {
             <polyline points={curve} fill="none" className="stroke-ink" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
           </g>
           {roots.map((r, i) => (
-            <g key={i}>
-              <circle cx={sx(r)} cy={sy(0)} r={5} className="fill-accent stroke-canvas" strokeWidth={2} />
+            <motion.g
+              key={i}
+              initial={{ opacity: 0, scale: 0.6 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: 0.35, ease: EASE_PROOF }}
+            >
+              <circle cx={sx(r)} cy={sy(0)} r={5} className="fill-accent stroke-canvas transition-all duration-150" strokeWidth={2} />
               <text x={sx(r)} y={sy(0) - 12} textAnchor="middle" fontSize={11} className="fill-ink" style={{ fontFamily: 'var(--font-label)' }}>
                 {signed(Math.round(r * 100) / 100)}
               </text>
-            </g>
+            </motion.g>
           ))}
         </svg>
 
@@ -168,13 +175,18 @@ export const LandingLab: React.FC = () => {
       {/* The program and its terminal */}
       <div className="flex min-w-0 flex-col gap-4 p-5 sm:p-8">
         <p className="label">{LAB_FILE}</p>
-        <div className="overflow-x-auto border border-line bg-panel py-2 font-mono text-[12.5px] leading-[1.6]" aria-label={`Python program ${LAB_FILE}`}>
+        <div
+          role="region"
+          tabIndex={0}
+          className="overflow-x-auto border border-line bg-panel py-2 font-mono text-[12.5px] leading-[1.6]"
+          aria-label={`Python program ${LAB_FILE}`}
+        >
           {source.map((text, i) => {
             const n = i + 1;
             const bad = failed && n === FAIL_LINE;
             const indent = text.length - text.trimStart().length;
             return (
-              <div key={n} className={`flex whitespace-pre pr-3 ${bad ? 'bg-accent/15' : ''}`}>
+              <div key={n} className={`flex whitespace-pre pr-3 transition-colors duration-300 ease-[var(--ease)] ${bad ? 'bg-accent/15' : ''}`}>
                 <span className={`w-9 shrink-0 select-none pr-3 text-right tabular-nums ${bad ? 'text-accent' : 'text-muted'}`} aria-hidden="true">
                   {n}
                 </span>

@@ -1,8 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { MODELS, DEFAULT_PARAMS, type AllParams, type ShapeId, type Dimension, type ShapeModel } from '../geometry3d/models';
 import { buildScene, type SceneBuild } from '../geometry3d/scene';
+import { EASE_EXIT, EASE_PROOF, TRANSITION_LAYOUT, popoverVariants, statusVariants } from '../ui/motion';
 
 type Unit = 'mm' | 'cm' | 'm' | 'in';
 const UNITS: Unit[] = ['mm', 'cm', 'm', 'in'];
@@ -333,25 +335,38 @@ export const GeometryCalculator: React.FC = () => {
       {/* ----- Viewport ----- */}
       <section className="xl:col-span-7 flex flex-col gap-3 min-w-0">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-col gap-2 min-w-0">
-            {SHAPE_GROUPS.map((group) => (
-              <div key={group.label} className="flex flex-wrap items-center gap-2">
-                <span className="label w-28 shrink-0">{group.label}</span>
-                <div className="-mx-[0.7rem] flex flex-wrap">
-                  {group.shapes.map((s) => (
-                    <button
-                      key={s.id}
-                      onClick={() => setShape(s.id)}
-                      aria-pressed={shape === s.id}
-                      className="tab"
-                    >
-                      {s.label}
-                    </button>
-                  ))}
+          <LayoutGroup id="geometry-shape-tabs">
+            <div className="flex flex-col gap-2 min-w-0">
+              {SHAPE_GROUPS.map((group) => (
+                <div key={group.label} className="flex flex-wrap items-center gap-2">
+                  <span className="label w-28 shrink-0">{group.label}</span>
+                  <div className="-mx-[0.7rem] flex flex-wrap">
+                    {group.shapes.map((s) => {
+                      const active = shape === s.id;
+                      return (
+                        <button
+                          key={s.id}
+                          onClick={() => setShape(s.id)}
+                          aria-pressed={active}
+                          className="tab tab-motion"
+                        >
+                          {s.label}
+                          {active && (
+                            <motion.span
+                              layoutId="geometry-shape-rule"
+                              aria-hidden="true"
+                              transition={TRANSITION_LAYOUT}
+                              className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-ink"
+                            />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          </LayoutGroup>
           <div className="flex items-center gap-2">
             <label className="label flex items-center gap-2">
               Unit
@@ -401,44 +416,55 @@ export const GeometryCalculator: React.FC = () => {
             })}
           </div>
 
-          {editor && (
-            <div
-              ref={popoverRef}
-              className="absolute left-0 top-0 z-10 w-56 p-3 rounded-none border border-indigo-500/60 bg-slate-900/95 "
-              onPointerDown={(e) => e.stopPropagation()}
-            >
-              <div className="text-xs text-slate-300 font-semibold mb-2">
-                {dims.find((d) => d.id === editor.dimId)?.name}
+          <AnimatePresence>
+            {editor && (
+              <div
+                ref={popoverRef}
+                className="absolute left-0 top-0 z-10 w-56"
+                onPointerDown={(e) => e.stopPropagation()}
+              >
+                <motion.div
+                  key={editor.dimId}
+                  variants={popoverVariants}
+                  initial="initial"
+                  animate="enter"
+                  exit="exit"
+                  className="border border-ink/50 bg-panel p-3"
+                >
+                  <div className="text-xs text-slate-300 font-semibold mb-2">
+                    {dims.find((d) => d.id === editor.dimId)?.name}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      autoFocus
+                      type="number"
+                      step="any"
+                      value={editor.draft}
+                      onChange={(e) => setEditor({ ...editor, draft: e.target.value, error: null })}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') submitPopover();
+                        if (e.key === 'Escape') setEditor(null);
+                      }}
+                      aria-label="New value"
+                      className="w-full px-2 py-1.5 bg-slate-950 border border-slate-700 rounded-none text-sm font-sans tabular-nums text-white outline-none focus:border-accent"
+                    />
+                    <span className="text-xs text-slate-400 font-sans tabular-nums">
+                      {dims.find((d) => d.id === editor.dimId)?.kind === 'angle' ? '°' : unit}
+                    </span>
+                  </div>
+                  {editor.error && <p className="mt-2 text-[11px] text-rose-300 leading-snug">{editor.error}</p>}
+                  <div className="mt-3 flex justify-end gap-2">
+                    <button onClick={() => setEditor(null)} className="btn btn-ghost btn-sm py-1 text-xs">
+                      Cancel
+                    </button>
+                    <button onClick={submitPopover} className="btn btn-primary btn-sm py-1 text-xs">
+                      Apply
+                    </button>
+                  </div>
+                </motion.div>
               </div>
-              <div className="flex items-center gap-2">
-                <input
-                  autoFocus
-                  type="number"
-                  step="any"
-                  value={editor.draft}
-                  onChange={(e) => setEditor({ ...editor, draft: e.target.value, error: null })}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') submitPopover();
-                    if (e.key === 'Escape') setEditor(null);
-                  }}
-                  aria-label="New value"
-                  className="w-full px-2 py-1.5 bg-slate-950 border border-slate-700 rounded-none text-sm font-sans tabular-nums text-white outline-none focus:border-indigo-500"
-                />
-                <span className="text-xs text-slate-400 font-sans tabular-nums">
-                  {dims.find((d) => d.id === editor.dimId)?.kind === 'angle' ? '°' : unit}
-                </span>
-              </div>
-              {editor.error && <p className="mt-2 text-[11px] text-rose-300 leading-snug">{editor.error}</p>}
-              <div className="mt-3 flex justify-end gap-2">
-                <button onClick={() => setEditor(null)} className="btn btn-ghost btn-sm py-1 text-xs">
-                  Cancel
-                </button>
-                <button onClick={submitPopover} className="btn btn-primary btn-sm py-1 text-xs">
-                  Apply
-                </button>
-              </div>
-            </div>
-          )}
+            )}
+          </AnimatePresence>
         </div>
 
         <p className="text-[0.85rem] leading-relaxed text-muted">
@@ -446,7 +472,20 @@ export const GeometryCalculator: React.FC = () => {
             Tap a highlighted edge{isSolid ? '' : ' or angle'} in the picture, or its label, to type a new value. Drag to rotate, scroll to zoom. {model.hint}
           </span>
         </p>
-        {note && <p className="text-xs text-emerald-300 bg-emerald-950/30 border border-emerald-900/50 rounded-none px-3 py-2">{note}</p>}
+        <AnimatePresence>
+          {note && (
+            <motion.p
+              key={note}
+              variants={statusVariants}
+              initial="initial"
+              animate="enter"
+              exit="exit"
+              className="border-l-2 border-ink bg-panel px-3 py-2 text-xs text-ink"
+            >
+              {note}
+            </motion.p>
+          )}
+        </AnimatePresence>
       </section>
 
       {/* ----- Side panel ----- */}
@@ -535,42 +574,69 @@ export const GeometryCalculator: React.FC = () => {
             ))}
           </div>
 
-          <div className="flex gap-1">
-            {(['measure', 'steps'] as const).map((t) => (
-              <button
-                key={t}
-                onClick={() => setTab(t)}
-                className={`px-3 py-1.5 text-xs font-medium rounded-none capitalize ${
-                  tab === t ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                {t === 'measure' ? 'Measurements' : 'Working'}
-              </button>
-            ))}
-          </div>
-
-          {tab === 'measure' ? (
-            <dl className="grid grid-cols-1 gap-2 text-xs">
-              {details.map((m) => (
-                <div key={m.label} className="flex items-center justify-between border-b border-slate-800/70 pb-1.5">
-                  <dt className="text-slate-400">{m.label}</dt>
-                  <dd className="font-sans tabular-nums text-slate-200">
-                    {m.value}
-                    {suffixFor(m.label, unit)}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          ) : (
-            <div className="flex flex-col gap-2 text-xs">
-              <p className="font-sans tabular-nums text-indigo-300">{steps.formula}</p>
-              <ol className="flex flex-col gap-1.5 text-slate-300 leading-relaxed list-none">
-                {steps.lines.map((line, i) => (
-                  <li key={i} className="font-sans tabular-nums text-[11px]">{line}</li>
-                ))}
-              </ol>
+          <LayoutGroup id="geometry-detail-tabs">
+            <div className="-mx-[0.7rem] flex border-b border-line">
+              {(['measure', 'steps'] as const).map((t) => {
+                const active = tab === t;
+                return (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => setTab(t)}
+                    aria-pressed={active}
+                    className="tab tab-motion"
+                  >
+                    {t === 'measure' ? 'Measurements' : 'Working'}
+                    {active && (
+                      <motion.span
+                        layoutId="geometry-panel-tab"
+                        aria-hidden="true"
+                        transition={TRANSITION_LAYOUT}
+                        className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-ink"
+                      />
+                    )}
+                  </button>
+                );
+              })}
             </div>
-          )}
+          </LayoutGroup>
+
+          <AnimatePresence mode="wait" initial={false}>
+            {tab === 'measure' ? (
+              <motion.dl
+                key="measure"
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0, transition: { duration: 0.24, ease: EASE_PROOF } }}
+                exit={{ opacity: 0, y: -4, transition: { duration: 0.14, ease: EASE_EXIT } }}
+                className="grid grid-cols-1 gap-2 text-xs"
+              >
+                {details.map((m) => (
+                  <div key={m.label} className="flex items-center justify-between border-b border-slate-800/70 pb-1.5">
+                    <dt className="text-slate-400">{m.label}</dt>
+                    <dd className="font-sans tabular-nums text-slate-200">
+                      {m.value}
+                      {suffixFor(m.label, unit)}
+                    </dd>
+                  </div>
+                ))}
+              </motion.dl>
+            ) : (
+              <motion.div
+                key="steps"
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0, transition: { duration: 0.24, ease: EASE_PROOF } }}
+                exit={{ opacity: 0, y: -4, transition: { duration: 0.14, ease: EASE_EXIT } }}
+                className="flex flex-col gap-2 text-xs"
+              >
+                <p className="font-sans tabular-nums text-indigo-300">{steps.formula}</p>
+                <ol className="flex flex-col gap-1.5 text-slate-300 leading-relaxed list-none">
+                  {steps.lines.map((line, i) => (
+                    <li key={i} className="font-sans tabular-nums text-[11px]">{line}</li>
+                  ))}
+                </ol>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
       </section>
     </div>

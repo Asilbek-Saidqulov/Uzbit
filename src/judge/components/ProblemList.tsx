@@ -1,7 +1,9 @@
 import { pointsFor } from '../../lib/scoring';
 import React, { useMemo, useState } from 'react';
+import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
 import { StatePanel } from '@/components/StatePanel.tsx';
 import { StaticSquare, STATUS_LEVEL } from '@/components/progress/ProgressSquare.tsx';
+import { TRANSITION_LAYOUT, statusVariants } from '@/ui/motion';
 import type { Attempt } from '../storage';
 import { problemStatus, type Recommendation } from '../recommend';
 import type { Difficulty, JudgeProblem, Language } from '../types';
@@ -52,7 +54,7 @@ export const ProblemList: React.FC<ProblemListProps> = ({ problems, attempts, re
           </div>
           <button type="button" onClick={() => onOpen(recommendation.problem)} className="btn btn-primary">
             {recommendation.reason === 'resume' ? 'Resume' : 'Start'}
-            <span aria-hidden="true">→</span>
+            <span aria-hidden="true" className="btn-arrow">→</span>
           </button>
         </div>
       )}
@@ -68,13 +70,26 @@ export const ProblemList: React.FC<ProblemListProps> = ({ problems, attempts, re
             className="field w-full"
           />
         </label>
-        <div className="-mx-[0.7rem] flex" role="group" aria-label="Difficulty">
-          {FILTERS.map((f) => (
-            <button key={f} type="button" onClick={() => setDifficulty(f)} aria-pressed={difficulty === f} className="tab">
-              {f}
-            </button>
-          ))}
-        </div>
+        <LayoutGroup id="jw-difficulty-tabs">
+          <div className="-mx-[0.7rem] flex" role="group" aria-label="Difficulty">
+            {FILTERS.map((f) => {
+              const active = difficulty === f;
+              return (
+                <button key={f} type="button" onClick={() => setDifficulty(f)} aria-pressed={active} className="tab tab-motion">
+                  {f}
+                  {active && (
+                    <motion.span
+                      layoutId="jw-difficulty-rule"
+                      aria-hidden="true"
+                      transition={TRANSITION_LAYOUT}
+                      className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-ink"
+                    />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </LayoutGroup>
         <span className="label ml-auto tabular-nums">
           {solvedCount} of {problems.length} solved
         </span>
@@ -96,7 +111,7 @@ export const ProblemList: React.FC<ProblemListProps> = ({ problems, attempts, re
               key={p.id}
               type="button"
               onClick={() => onOpen(p)}
-              className="group grid w-full cursor-pointer grid-cols-[1fr_auto] items-baseline gap-x-4 gap-y-1 border-b border-line py-4 text-left transition-[padding,background-color] duration-700 ease-[var(--ease)] hover:bg-ink/[0.035] hover:pl-3 lg:grid-cols-[4.5rem_minmax(0,1fr)_12rem_13rem_5.5rem] lg:items-center lg:gap-4"
+              className="row-proof group grid w-full cursor-pointer grid-cols-[1fr_auto] items-baseline gap-x-4 gap-y-1 border-b border-line py-4 text-left lg:grid-cols-[4.5rem_minmax(0,1fr)_12rem_13rem_5.5rem] lg:items-center lg:gap-4"
             >
               <span className="label order-1 tabular-nums">#{p.code}</span>
               <span className="display order-3 col-span-2 text-[1.5rem] lg:order-2 lg:col-span-1">{p.title}</span>
@@ -120,21 +135,30 @@ export const ProblemList: React.FC<ProblemListProps> = ({ problems, attempts, re
           );
         })}
 
-        {visible.length === 0 && (
-          <div className="pt-8">
-            <StatePanel
-              title="No problems match these filters"
-              body="Try another difficulty, or search by a topic such as sorting or recursion."
-              action={{
-                label: 'Clear filters',
-                onClick: () => {
-                  setQuery('');
-                  setDifficulty('all');
-                },
-              }}
-            />
-          </div>
-        )}
+        <AnimatePresence>
+          {visible.length === 0 && (
+            <motion.div
+              key="empty-problems"
+              variants={statusVariants}
+              initial="initial"
+              animate="enter"
+              exit="exit"
+              className="pt-8"
+            >
+              <StatePanel
+                title="No problems match these filters"
+                body="Try another difficulty, or search by a topic such as sorting or recursion."
+                action={{
+                  label: 'Clear filters',
+                  onClick: () => {
+                    setQuery('');
+                    setDifficulty('all');
+                  },
+                }}
+              />
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
     </div>
   );

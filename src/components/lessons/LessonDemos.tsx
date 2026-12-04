@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
+import { LayoutGroup, motion } from 'motion/react';
 import type { DemoKey } from '../../data/mathLessons';
 import { squareStyle } from '../progress/ProgressSquare';
+import { TRANSITION_LAYOUT } from '../../ui/motion';
 
 const PANEL = 'border border-line bg-field p-5 flex flex-col gap-5';
 
@@ -114,7 +116,7 @@ const BayesDemo: React.FC = () => {
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex gap-1" role="img" aria-label={`${squares} of every 20 positive results are real`}>
             {Array.from({ length: 20 }, (_, i) => (
-              <span key={i} className="h-4 w-4 rounded-none border" style={squareStyle(i < squares ? 4 : 0, 'success')} />
+              <span key={i} className="h-4 w-4 rounded-none border transition-colors duration-300 ease-[var(--ease)]" style={squareStyle(i < squares ? 4 : 0, 'success')} />
             ))}
           </div>
           <p className="text-[0.95rem]" aria-live="polite">
@@ -146,14 +148,27 @@ const TruthTableDemo: React.FC = () => {
 
   return (
     <div className={PANEL}>
-      <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Choose the operator">
-        <span className="text-[0.95rem]">Compare with</span>
-        {(['AND', 'OR'] as const).map((o) => (
-          <button key={o} type="button" onClick={() => setOp(o)} aria-pressed={op === o} className="tab">
-            {o}
-          </button>
-        ))}
-      </div>
+      <LayoutGroup id="demorgan-op">
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Choose the operator">
+          <span className="text-[0.95rem]">Compare with</span>
+          {(['AND', 'OR'] as const).map((o) => {
+            const active = op === o;
+            return (
+              <button key={o} type="button" onClick={() => setOp(o)} aria-pressed={active} className="tab tab-motion">
+                {o}
+                {active && (
+                  <motion.span
+                    layoutId="demorgan-op-rule"
+                    aria-hidden="true"
+                    transition={TRANSITION_LAYOUT}
+                    className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-ink"
+                  />
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </LayoutGroup>
 
       <div className="overflow-x-auto">
         <table className="w-full min-w-[420px] border-collapse text-sm">

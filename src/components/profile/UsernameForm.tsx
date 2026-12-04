@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { CLAIM_MESSAGES } from '../../lib/profileTypes';
 import { checkUsernameAvailable, claimUsername } from '../../lib/sync/profile';
 import { useDebouncedValue } from '../../lib/useDebouncedValue';
 import { normalizeUsername, USERNAME_MAX, usernameChangeStatus, validateUsername } from '../../lib/username';
+import { statusVariants } from '../../ui/motion';
 
 interface UsernameFormProps {
   /** The username they have now, or null when they have not chosen one. */
@@ -111,9 +113,20 @@ export const UsernameForm: React.FC<UsernameFormProps> = ({ current, changedAt, 
           </button>
         )}
       </div>
-      <p id="username-hint" role="status" className={`text-[0.9rem] ${hint.tone === 'danger' ? 'text-danger' : hint.tone === 'ink' ? 'text-ink' : 'text-muted'}`}>
-        {hint.text}
-      </p>
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.p
+          key={hint.text}
+          id="username-hint"
+          role="status"
+          variants={statusVariants}
+          initial="initial"
+          animate="enter"
+          exit="exit"
+          className={`text-[0.9rem] ${hint.tone === 'danger' ? 'text-danger' : hint.tone === 'ink' ? 'text-ink' : 'text-muted'}`}
+        >
+          {hint.text}
+        </motion.p>
+      </AnimatePresence>
     </form>
   );
 };

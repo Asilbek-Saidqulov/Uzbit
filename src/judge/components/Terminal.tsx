@@ -174,11 +174,19 @@ export const Terminal: React.FC<TerminalProps> = ({ entries, running, language, 
         )}
         {entries.map((e) =>
           e.type === 'note' ? (
-            <div key={e.id} className={`mb-3 whitespace-pre-wrap font-semibold ${e.tone === 'good' ? 'text-ink' : e.tone === 'bad' ? 'text-danger' : 'text-muted'}`}>
+            <div
+              key={e.id}
+              className={`mb-3 whitespace-pre-wrap font-semibold ${live ? 'enter ' : ''}${
+                e.tone === 'good' ? 'text-ink' : e.tone === 'bad' ? 'text-danger' : 'text-muted'
+              }`}
+              style={live ? ({ '--i': 0 } as React.CSSProperties) : undefined}
+            >
               {e.text}
             </div>
           ) : (
-            <RunBlock key={e.id} entry={e} onJump={onJump} />
+            <div key={e.id} className={live ? 'enter' : undefined} style={live ? ({ '--i': 0 } as React.CSSProperties) : undefined}>
+              <RunBlock entry={e} onJump={onJump} />
+            </div>
           )
         )}
         {running ? (

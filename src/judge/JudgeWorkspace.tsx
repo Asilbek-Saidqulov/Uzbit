@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
 import { useProgressData } from '@/lib/ProgressProvider';
 import { ProblemList } from './components/ProblemList';
 import { LearnPanel } from './components/LearnPanel';
 import { SolveView } from './components/SolveView';
 import { Scramble } from '@/ui/Scramble';
+import { TRANSITION_LAYOUT, viewVariants } from '@/ui/motion';
 import { PROBLEMS, SANDBOX, getProblem } from './data/problems';
 import { defaultStarter } from './engine/harness';
 import { recommendNext } from './recommend';
@@ -190,22 +192,36 @@ export const JudgeWorkspace: React.FC = () => {
           )}
         </div>
 
-        <nav className="jw-nav" aria-label="Coding sections">
-          {SECTIONS.map((s) => (
-            <button
-              key={s.id}
-              type="button"
-              aria-current={activeTab === s.id}
-              onClick={() => {
-                if (s.id === 'sandbox') handleTry(language, loadDraft(SANDBOX.id, language) ?? defaultStarter(language));
-                else if (s.id === 'problems') backToProblems();
-                else setView(s.id as View);
-              }}
-            >
-              <Scramble text={s.label} />
-            </button>
-          ))}
-        </nav>
+        <LayoutGroup id="jw-nav">
+          <nav className="jw-nav" aria-label="Coding sections">
+            {SECTIONS.map((s) => {
+              const active = activeTab === s.id;
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  aria-current={active}
+                  className="jw-tab-motion"
+                  onClick={() => {
+                    if (s.id === 'sandbox') handleTry(language, loadDraft(SANDBOX.id, language) ?? defaultStarter(language));
+                    else if (s.id === 'problems') backToProblems();
+                    else setView(s.id as View);
+                  }}
+                >
+                  <Scramble text={s.label} />
+                  {active && (
+                    <motion.span
+                      layoutId="jw-nav-rule"
+                      aria-hidden="true"
+                      transition={TRANSITION_LAYOUT}
+                      className="pointer-events-none absolute inset-x-0 bottom-[-1px] h-px bg-ink"
+                    />
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+        </LayoutGroup>
 
         <div className="jw-bar-r">
           {view === 'solve' && (
@@ -237,29 +253,38 @@ export const JudgeWorkspace: React.FC = () => {
       </header>
 
       <div className="jw-stage">
-        <div className="jw-view" key={view === 'solve' ? `solve:${problem.id}` : view}>
-          {view === 'problems' && (
-            <ProblemList problems={PROBLEMS} attempts={attempts} recommendation={recommendation} onOpen={(p) => openProblem(p.id)} />
-          )}
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={view === 'solve' ? `solve:${problem.id}` : view}
+            variants={viewVariants}
+            initial="initial"
+            animate="enter"
+            exit="exit"
+            className="jw-view"
+          >
+            {view === 'problems' && (
+              <ProblemList problems={PROBLEMS} attempts={attempts} recommendation={recommendation} onOpen={(p) => openProblem(p.id)} />
+            )}
 
-          {view === 'learn' && <LearnPanel onTry={handleTry} onOpenProblem={openProblem} />}
+            {view === 'learn' && <LearnPanel onTry={handleTry} onOpenProblem={openProblem} />}
 
-          {view === 'solve' && (
-            <SolveView
-              key={problem.id}
-              problem={problem}
-              language={language}
-              onLanguageChange={handleLanguageChange}
-              code={code}
-              onCodeChange={handleCodeChange}
-              starter={starter}
-              attempts={attempts}
-              onAttempt={handleAttempt}
-              onRestoreAttempt={handleRestore}
-              wide={wideActive}
-            />
-          )}
-        </div>
+            {view === 'solve' && (
+              <SolveView
+                key={problem.id}
+                problem={problem}
+                language={language}
+                onLanguageChange={handleLanguageChange}
+                code={code}
+                onCodeChange={handleCodeChange}
+                starter={starter}
+                attempts={attempts}
+                onAttempt={handleAttempt}
+                onRestoreAttempt={handleRestore}
+                wide={wideActive}
+              />
+            )}
+          </motion.div>
+        </AnimatePresence>
       </div>
     </div>
   );

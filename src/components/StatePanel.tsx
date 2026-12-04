@@ -20,9 +20,19 @@ interface StatePanelProps {
 export const StatePanel: React.FC<StatePanelProps> = ({ title, body, tone = 'neutral', action, secondary, className = '' }) => (
   <div
     role={tone === 'error' ? 'alert' : 'status'}
-    className={`flex max-w-[48ch] flex-col gap-4 border-l py-1 pl-6 ${tone === 'error' ? 'border-accent' : 'border-ink/40'} ${className}`}
+    className={`enter flex max-w-[48ch] flex-col gap-4 border-l py-1 pl-6 ${tone === 'error' ? 'border-accent' : 'border-ink/40'} ${className}`}
   >
-    {tone === 'loading' && <span className="label">Working</span>}
+    {tone === 'loading' && (
+      <span className="label flex items-center gap-2.5">
+        <span aria-hidden="true" className="relative h-px w-6 overflow-hidden bg-line">
+          <span
+            className="absolute inset-0 bg-accent"
+            style={{ animation: 'sweep 1.3s var(--ease) infinite' }}
+          />
+        </span>
+        Working
+      </span>
+    )}
     <div className="flex flex-col gap-2">
       <h3 className="display text-[1.9rem] italic">{title}</h3>
       {body && <p className="leading-relaxed text-muted">{body}</p>}

@@ -1,7 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import BottomSheet from '@/components/BottomSheet';
+import { popoverVariants } from '@/ui/motion';
 import ExpressionList, { type Row, type TableData, type CalculusChildren } from '@/components/ExpressionList';
 import GraphCanvas, { type GraphItem } from '@/components/GraphCanvas';
 import { labelOf, parseRelation, type Drawable, type ParseResult, type RowStatus } from '@/lib/relation';
@@ -41,6 +43,23 @@ export default function GraphingLab({
   const [showPOIs, setShowPOIs] = useState(true);
   const [exportOpen, setExportOpen] = useState(false);
   const [copied, setCopied] = useState(false);
+  const exportRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!exportOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (exportRef.current && !exportRef.current.contains(e.target as Node)) setExportOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setExportOpen(false);
+    };
+    window.addEventListener('mousedown', onDown);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('mousedown', onDown);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [exportOpen]);
 
   const nextId = useRef(2);
   const nextColor = useRef(0);
@@ -647,42 +666,59 @@ export default function GraphingLab({
             <span>{copied ? 'Copied!' : 'Share'}</span>
           </button>
 
-          <div className="relative">
+          <div ref={exportRef} className="relative">
             <button
               type="button"
-              onClick={() => setExportOpen(!exportOpen)}
+              onClick={() => setExportOpen((o) => !o)}
+              aria-expanded={exportOpen}
+              aria-haspopup="menu"
               className="btn btn-secondary btn-sm flex h-7 items-center gap-1 text-xs"
             >
               <Download className="h-3 w-3 text-muted" />
-              <span>Export ▾</span>
-            </button>
-            {exportOpen && (
-              <div
-                className="absolute right-0 top-8 z-50 flex w-36 flex-col overflow-hidden rounded-none border border-line bg-panel py-1 "
-                onMouseLeave={() => setExportOpen(false)}
+              <span>Export</span>
+              <span
+                aria-hidden="true"
+                className={`inline-block transition-transform duration-300 ease-[var(--ease)] ${exportOpen ? 'rotate-180' : ''}`}
               >
-                <button
-                  type="button"
-                  onClick={() => {
-                    handleExportPNG();
-                    setExportOpen(false);
-                  }}
-                  className="btn btn-content btn-ghost text-left text-xs"
+                ▾
+              </span>
+            </button>
+            <AnimatePresence>
+              {exportOpen && (
+                <motion.div
+                  key="export-menu"
+                  role="menu"
+                  variants={popoverVariants}
+                  initial="initial"
+                  animate="enter"
+                  exit="exit"
+                  className="absolute right-0 top-8 z-50 flex w-36 origin-top-right flex-col overflow-hidden rounded-none border border-ink/40 bg-panel py-1"
                 >
-                  PNG Image
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    handleExportSVG();
-                    setExportOpen(false);
-                  }}
-                  className="btn btn-content btn-ghost text-left text-xs"
-                >
-                  Vector SVG
-                </button>
-              </div>
-            )}
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      handleExportPNG();
+                      setExportOpen(false);
+                    }}
+                    className="btn btn-content btn-ghost text-left text-xs"
+                  >
+                    PNG Image
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      handleExportSVG();
+                      setExportOpen(false);
+                    }}
+                    className="btn btn-content btn-ghost text-left text-xs"
+                  >
+                    Vector SVG
+                  </button>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
         </div>
       </div>
@@ -753,14 +789,16 @@ export default function GraphingLab({
         </section>
       </div>
 
-      {sheetOpen && (
-        <BottomSheet title="Expressions" onClose={closeSheet}>
-          <div className="p-5">
-            {renderExpressionList(true)}
-            {analysis}
-          </div>
-        </BottomSheet>
-      )}
+      <AnimatePresence>
+        {sheetOpen && (
+          <BottomSheet key="expressions-sheet" title="Expressions" onClose={closeSheet}>
+            <div className="p-5">
+              {renderExpressionList(true)}
+              {analysis}
+            </div>
+          </BottomSheet>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

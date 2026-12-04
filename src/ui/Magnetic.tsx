@@ -26,15 +26,18 @@ export const Magnetic: React.FC<MagneticProps> = ({ strength = 0.28, reach = 36,
     if (!fine || calm) return;
 
     let leaning = false;
+    const reset = () => {
+      if (leaning) {
+        i.style.transform = '';
+        leaning = false;
+      }
+    };
     const onMove = (e: PointerEvent) => {
       const r = o.getBoundingClientRect();
       const near =
         e.clientX > r.left - reach && e.clientX < r.right + reach && e.clientY > r.top - reach && e.clientY < r.bottom + reach;
       if (!near) {
-        if (leaning) {
-          i.style.transform = '';
-          leaning = false;
-        }
+        reset();
         return;
       }
       const dx = (e.clientX - (r.left + r.width / 2)) * strength;
@@ -43,7 +46,13 @@ export const Magnetic: React.FC<MagneticProps> = ({ strength = 0.28, reach = 36,
       leaning = true;
     };
     window.addEventListener('pointermove', onMove, { passive: true });
-    return () => window.removeEventListener('pointermove', onMove);
+    window.addEventListener('blur', reset);
+    document.addEventListener('mouseleave', reset);
+    return () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('blur', reset);
+      document.removeEventListener('mouseleave', reset);
+    };
   }, [strength, reach]);
 
   return (

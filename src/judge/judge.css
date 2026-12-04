@@ -135,6 +135,9 @@
   transform: scaleX(1);
   transform-origin: left center;
 }
+.jw-nav button.jw-tab-motion::after {
+  display: none;
+}
 .jw-tally {
   display: flex;
   align-items: baseline;
@@ -264,6 +267,9 @@
 .jw-tab[aria-pressed='true']::after {
   transform: scaleX(1);
   transform-origin: left center;
+}
+.jw-tab.jw-tab-motion::after {
+  display: none;
 }
 .jw-tab sup {
   font-size: 9px;
@@ -847,6 +853,16 @@
   }
   to {
     opacity: 1;
+  }
+}
+@keyframes jw-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
   }
 }
 @keyframes jw-clip {

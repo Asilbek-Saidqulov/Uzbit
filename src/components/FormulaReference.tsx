@@ -1,8 +1,10 @@
 import React, { useState, useMemo } from 'react';
+import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
 import { KaTeX } from './KaTeX.tsx';
 import { StatePanel } from './StatePanel.tsx';
 import { PageHead } from './PageHead.tsx';
 import { Reveal } from '../ui/Reveal.tsx';
+import { EASE_EXIT, EASE_PROOF, TRANSITION_LAYOUT } from '../ui/motion.ts';
 
 export interface FormulaItem {
   id: string;
@@ -205,64 +207,108 @@ export const FormulaReference: React.FC<FormulaReferenceProps> = ({ onPlotInGrap
 
       {/* Filters */}
       <div className="-mt-4 flex items-center justify-between gap-4 border-b border-line">
-        <div className="-mx-[0.7rem] flex overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {CATEGORIES.map((cat) => (
-            <button key={cat.id} type="button" onClick={() => setSelectedCategory(cat.id)} aria-pressed={selectedCategory === cat.id} className="tab shrink-0">
-              {cat.label}
-            </button>
-          ))}
-        </div>
+        <LayoutGroup id="formula-category-tabs">
+          <div className="-mx-[0.7rem] flex overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {CATEGORIES.map((cat) => {
+              const active = selectedCategory === cat.id;
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => setSelectedCategory(cat.id)}
+                  aria-pressed={active}
+                  className="tab tab-motion shrink-0"
+                >
+                  {cat.label}
+                  {active && (
+                    <motion.span
+                      layoutId="formula-cat-rule"
+                      aria-hidden="true"
+                      transition={TRANSITION_LAYOUT}
+                      className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-ink"
+                    />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </LayoutGroup>
         <span className="label hidden shrink-0 tabular-nums sm:inline" aria-live="polite">
           {filteredFormulas.length} formulas
         </span>
       </div>
 
-      {filteredFormulas.length === 0 ? (
-        <StatePanel
-          title={searchQuery ? `No formulas match “${searchQuery}”` : 'No formulas in this topic yet'}
-          body="Try a topic such as derivative, pythagoras, or quadratic, or clear the search to see everything."
-          action={{
-            label: 'Clear search',
-            onClick: () => {
-              setSearchQuery('');
-              setSelectedCategory('all');
-            },
-          }}
-        />
-      ) : (
-        <div className="grid gap-x-14 md:grid-cols-2">
-          {filteredFormulas.map((item, i) => (
-            <Reveal as="article" key={item.id} index={i % 2} className="flex min-w-0 flex-col justify-between gap-6 border-t border-line py-8">
-              <div className="flex min-w-0 flex-col gap-5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="label">{item.category}</span>
-                  <button type="button" onClick={() => handleCopy(item.id, item.latex)} title="Copy LaTeX code" className="label link cursor-pointer !text-ink">
-                    {copiedId === item.id ? 'Copied' : 'Copy LaTeX'}
+      <AnimatePresence mode="wait" initial={false}>
+        {filteredFormulas.length === 0 ? (
+          <motion.div
+            key="empty-formulas"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0, transition: { duration: 0.28, ease: EASE_PROOF } }}
+            exit={{ opacity: 0, y: -4, transition: { duration: 0.14, ease: EASE_EXIT } }}
+          >
+            <StatePanel
+              title={searchQuery ? `No formulas match “${searchQuery}”` : 'No formulas in this topic yet'}
+              body="Try a topic such as derivative, pythagoras, or quadratic, or clear the search to see everything."
+              action={{
+                label: 'Clear search',
+                onClick: () => {
+                  setSearchQuery('');
+                  setSelectedCategory('all');
+                },
+              }}
+            />
+          </motion.div>
+        ) : (
+          <motion.div
+            key={selectedCategory}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0, transition: { duration: 0.34, ease: EASE_PROOF } }}
+            exit={{ opacity: 0, y: -4, transition: { duration: 0.15, ease: EASE_EXIT } }}
+            className="grid gap-x-14 md:grid-cols-2"
+          >
+            {filteredFormulas.map((item, i) => (
+              <Reveal
+                as="article"
+                key={item.id}
+                index={i % 2}
+                className="group flex min-w-0 flex-col justify-between gap-6 border-t border-line py-8 transition-colors duration-500 ease-[var(--ease)] hover:border-ink/45"
+              >
+                <div className="flex min-w-0 flex-col gap-5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="label">{item.category}</span>
+                    <button
+                      type="button"
+                      onClick={() => handleCopy(item.id, item.latex)}
+                      title="Copy LaTeX code"
+                      className="label link cursor-pointer !text-ink"
+                    >
+                      {copiedId === item.id ? 'Copied ✓' : 'Copy LaTeX'}
+                    </button>
+                  </div>
+
+                  <h2 className="display text-[1.7rem]">{item.title}</h2>
+
+                  <div className="flex min-h-[5.5rem] items-center overflow-x-auto bg-ink/[0.045] px-5 py-5 text-[1.15rem] transition-colors duration-500 ease-[var(--ease)] group-hover:bg-ink/[0.065] sm:text-[1.3rem]">
+                    <KaTeX math={item.latex} block className="w-full" />
+                  </div>
+
+                  <p className="max-w-[52ch] leading-relaxed text-muted">{item.description}</p>
+                </div>
+
+                {item.graphExpression && onPlotInGraphing && (
+                  <button
+                    type="button"
+                    onClick={() => onPlotInGraphing(item.graphExpression!)}
+                    className="label link flex w-fit cursor-pointer items-center gap-2 !text-ink"
+                  >
+                    Plot in the grapher <span aria-hidden="true" className="btn-arrow btn-arrow-diag">↗</span>
                   </button>
-                </div>
-
-                <h2 className="display text-[1.7rem]">{item.title}</h2>
-
-                <div className="flex min-h-[5.5rem] items-center overflow-x-auto bg-ink/[0.045] px-5 py-5 text-[1.15rem] sm:text-[1.3rem]">
-                  <KaTeX math={item.latex} block className="w-full" />
-                </div>
-
-                <p className="max-w-[52ch] leading-relaxed text-muted">{item.description}</p>
-              </div>
-
-              {item.graphExpression && onPlotInGraphing && (
-                <button
-                  type="button"
-                  onClick={() => onPlotInGraphing(item.graphExpression!)}
-                  className="label link flex w-fit cursor-pointer items-center gap-2 !text-ink"
-                >
-                  Plot in the grapher <span aria-hidden="true">↗</span>
-                </button>
-              )}
-            </Reveal>
-          ))}
-        </div>
-      )}
+                )}
+              </Reveal>
+            ))}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };

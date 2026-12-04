@@ -346,12 +346,26 @@
   }
 }
 
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 28px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 .page-enter {
   animation: page-in var(--dur-base) var(--ease) backwards;
 }
 .animate-dropdown {
   animation: fade-up var(--dur-base) var(--ease) backwards;
   transform-origin: top right;
+}
+.sheet-enter {
+  animation: sheet-in 0.44s var(--ease) backwards;
 }
 
 /* Words rise out of a mask, one after another (see SplitReveal). */
@@ -365,24 +379,43 @@
 .word > span {
   display: inline-block;
   transform: translateY(112%);
-  animation: rise 1.2s var(--ease) forwards;
-  animation-delay: calc(var(--i, 0) * 60ms + var(--d, 0ms));
+  animation: rise 1.15s var(--ease) forwards;
+  animation-delay: calc(var(--i, 0) * 55ms + var(--d, 0ms));
+}
+.js [data-split-reveal='scroll']:not(.is-in) .word > span {
+  animation: none;
+  transform: translateY(112%);
 }
 
 /* Staggered entrance: set --i on each child. */
 .enter {
-  animation: fade-up 1s var(--ease) both;
-  animation-delay: calc(var(--i, 0) * 70ms + 160ms);
+  animation: fade-up 0.9s var(--ease) both;
+  animation-delay: calc(var(--i, 0) * 65ms + 120ms);
 }
 
 /* Scroll reveal (see Reveal). Content is only hidden once the page has scripts to reveal it. */
 .js [data-reveal]:not(.is-in) {
   opacity: 0;
-  transform: translate3d(0, 22px, 0);
+}
+.js [data-reveal='lift']:not(.is-in),
+.js [data-reveal='']:not(.is-in) {
+  transform: translate3d(0, 20px, 0);
+}
+.js [data-reveal='clip']:not(.is-in) {
+  clip-path: inset(0 0 100% 0);
 }
 [data-reveal] {
-  transition: opacity 1s var(--ease), transform 1.2s var(--ease);
-  transition-delay: calc(var(--i, 0) * 80ms);
+  transition: opacity 0.9s var(--ease), transform 1.05s var(--ease), clip-path 1.05s var(--ease);
+  transition-delay: calc(var(--i, 0) * 75ms + var(--d, 0ms));
+}
+
+/* Architectural hairline draw (see RuleDraw). */
+.js [data-rule-draw]:not(.is-in) {
+  transform: scaleX(0);
+}
+[data-rule-draw] {
+  transition: transform 0.95s var(--ease);
+  transition-delay: var(--d, 0ms);
 }
 
 /* Scroll-linked drift, only where the browser can do it off the main thread. */
@@ -495,7 +528,7 @@
     white-space: nowrap;
     cursor: pointer;
     user-select: none;
-    transition: color 0.5s var(--ease), border-color 0.5s var(--ease), opacity 0.3s;
+    transition: color 0.5s var(--ease), border-color 0.5s var(--ease), background-color 0.4s var(--ease), transform 0.22s var(--ease), opacity 0.3s;
   }
   :where(.btn)::before {
     content: '';
@@ -506,19 +539,72 @@
     transform: translateY(101%);
     transition: transform 0.65s var(--ease);
   }
-  :where(.btn):hover:not(:disabled) {
-    color: rgb(var(--canvas));
-    border-color: rgb(var(--ink));
-  }
-  :where(.btn):hover:not(:disabled)::before {
-    transform: translateY(0);
+  @media (hover: hover) {
+    :where(.btn):hover:not(:disabled) {
+      color: rgb(var(--canvas));
+      border-color: rgb(var(--ink));
+    }
+    :where(.btn):hover:not(:disabled)::before {
+      transform: translateY(0);
+    }
   }
   :where(.btn):active:not(:disabled) {
-    transform: translateY(1px);
+    transform: translateY(1px) scale(0.985);
   }
   :where(.btn):disabled {
     opacity: 0.35;
     cursor: not-allowed;
+  }
+
+  /* Directional arrow micro-motion inside buttons & links */
+  .btn-arrow {
+    display: inline-block;
+    transition: transform 0.48s var(--ease);
+  }
+  @media (hover: hover) {
+    :where(.btn):hover:not(:disabled) .btn-arrow,
+    .group:hover .btn-arrow,
+    .link:hover .btn-arrow {
+      transform: translate3d(3px, 0, 0);
+    }
+    .group:hover .btn-arrow-left,
+    .link:hover .btn-arrow-left {
+      transform: translate3d(-3px, 0, 0);
+    }
+    .group:hover .btn-arrow-diag,
+    .link:hover .btn-arrow-diag {
+      transform: translate3d(2px, -2px, 0);
+    }
+  }
+
+  /* Editorial ruled row with left hairline tick on hover */
+  .row-proof {
+    position: relative;
+    transition: padding-left 0.65s var(--ease), background-color 0.45s var(--ease), color 0.4s var(--ease);
+  }
+  .row-proof::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 20%;
+    bottom: 20%;
+    width: 2px;
+    background: rgb(var(--accent));
+    transform: scaleY(0);
+    transform-origin: top center;
+    transition: transform 0.5s var(--ease);
+  }
+  @media (hover: hover) {
+    .row-proof:hover {
+      padding-left: 0.875rem;
+      background-color: rgb(var(--ink) / 0.028);
+    }
+    .row-proof:hover::before {
+      transform: scaleY(1);
+    }
+  }
+  .row-proof:focus-visible::before {
+    transform: scaleY(1);
   }
 
   :where(.btn-primary) {
@@ -614,6 +700,9 @@
   :where(.tab).is-active::after {
     transform: scaleX(1);
     transform-origin: left center;
+  }
+  :where(.tab-motion)::after {
+    display: none;
   }
 
   /* Fields: a line, not a box */

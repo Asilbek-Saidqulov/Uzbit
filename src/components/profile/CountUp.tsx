@@ -34,7 +34,7 @@ export function useCountUp(target: number, durationMs = 1100): number {
   return value;
 }
 
-export const CountUp: React.FC<{ value: number }> = ({ value }) => {
+export const CountUp: React.FC<{ value: number; suffix?: string }> = ({ value, suffix = '' }) => {
   const shown = useCountUp(value);
-  return <span className="tabular-nums">{shown}</span>;
+  return <span className="tabular-nums">{`${shown}${suffix}`}</span>;
 };
