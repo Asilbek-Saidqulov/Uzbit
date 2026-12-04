@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Uzbit: math you can move, code you can break</title>
+    <meta name="description" content="Change a number and watch the graph answer. Run real programs and see exactly where they go wrong. Lessons, a grapher, 3D solids and a coding judge. Free." />
+    <meta property="og:title" content="Uzbit: math you can move, code you can break" />
+    <meta property="og:description" content="Change a number and watch the graph answer. Run real programs and see exactly where they go wrong. Free." />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Uzbit" />
+    <!-- Social previews need absolute addresses. If the site moves to its own domain, change the three below. -->
+    <meta property="og:url" content="https://uzbit.vercel.app/" />
+    <meta property="og:image" content="https://uzbit.vercel.app/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Uzbit. Math you can move. Code you can break." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Uzbit: math you can move, code you can break" />
+    <meta name="twitter:description" content="Change a number and watch the graph answer. Run real programs and see exactly where they go wrong. Free." />
+    <meta name="twitter:image" content="https://uzbit.vercel.app/og.png" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="theme-color" content="#F4F3EF" />
+    <script>
+      /* Choose the surface before first paint so the page never flashes the wrong tone.
+         Instruments (explore, practice) are always night; reading pages follow the saved choice. */
+      (function () {
+        var d = document.documentElement;
+        d.classList.add('js');
+        var tone = 'tone-paper';
+        try {
+          var instrument = /^\/(explore|practice)(\/|$)/.test(location.pathname);
+          if (instrument || localStorage.getItem('uzbit:tone:v1') === 'night') tone = 'tone-night';
+        } catch (e) {}
+        d.classList.add(tone);
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
