@@ -9,6 +9,7 @@
  *   SUPABASE_URL                project URL (VITE_SUPABASE_URL is used if this is not set)
  *   SUPABASE_ANON_KEY           public anon key (VITE_SUPABASE_ANON_KEY is used if this is not set)
  *   SUPABASE_SERVICE_ROLE_KEY   SECRET. Lets this function write attempts. Never give it a VITE_ prefix.
+ *                               Either the new "sb_secret_..." key or the older service_role key works.
  *   JUDGE0_RAPIDAPI_KEY         your RapidAPI key (the same one api/judge0.ts uses)
  *   JUDGE0_RAPIDAPI_HOST        e.g. judge0-ce.p.rapidapi.com
  *   JUDGE0_LANG_PYTHON, JUDGE0_LANG_JAVASCRIPT, JUDGE0_LANG_CPP, JUDGE0_LANG_RUST   optional language ids
@@ -17,6 +18,7 @@ import { getProblem } from '../src/judge/data/problems';
 import { decodeJudge0Result, toBase64 } from '../src/judge/engine/proxyRules';
 import { checkSubmitRequest, judgeOnServer, languageIdFor, RATE_LIMITS, type Judge0Job } from '../src/judge/engine/serverJudge';
 import { HIDDEN_TESTS } from './_data/hiddenTests';
+import { serviceHeaders } from './_lib/supabaseHeaders';
 
 export const config = { runtime: 'edge', regions: ['fra1'] };
 
@@ -69,14 +71,12 @@ async function userIdFor(env: Env, request: Request): Promise<string | null> {
   return typeof user.id === 'string' ? user.id : null;
 }
 
-const serviceHeaders = (env: Env) => ({ apikey: env.serviceKey, Authorization: `Bearer ${env.serviceKey}` });
-
 /** How many rated submissions this person made since `sinceMs` ago. Null if the count could not be read. */
 async function recentCount(env: Env, userId: string, sinceMs: number): Promise<number | null> {
   const since = new Date(Date.now() - sinceMs).toISOString();
   const url = `${env.supabaseUrl}/rest/v1/attempts?select=id&user_id=eq.${userId}&verified=eq.true&created_at=gte.${encodeURIComponent(since)}`;
   // HEAD with count=exact returns only the total, in the Content-Range header ("*/12").
-  const res = await fetch(url, { method: 'HEAD', headers: { ...serviceHeaders(env), Prefer: 'count=exact' } });
+  const res = await fetch(url, { method: 'HEAD', headers: { ...serviceHeaders(env.serviceKey), Prefer: 'count=exact' } });
   if (!res.ok) return null;
   const total = /\/(\d+)$/.exec(res.headers.get('content-range') ?? '')?.[1];
   return total === undefined ? null : Number(total);
@@ -158,7 +158,7 @@ export default async function handler(request: Request): Promise<Response> {
   const attempt = { id: crypto.randomUUID(), at: Date.now() };
   const saved = await fetch(`${env.supabaseUrl}/rest/v1/attempts`, {
     method: 'POST',
-    headers: { ...serviceHeaders(env), 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+    headers: { ...serviceHeaders(env.serviceKey), 'Content-Type': 'application/json', Prefer: 'return=minimal' },
     body: JSON.stringify({
       id: attempt.id,
       user_id: userId,

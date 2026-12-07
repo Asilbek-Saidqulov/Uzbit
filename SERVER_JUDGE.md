@@ -21,7 +21,7 @@ Project Settings, Environment Variables, then **redeploy** (changes only apply t
 
 | Name | What it is |
 |---|---|
-| `SUPABASE_SERVICE_ROLE_KEY` | Supabase, Project Settings, API, `service_role` key. **Secret.** Do not prefix with `VITE_`, do not commit it. |
+| `SUPABASE_SERVICE_ROLE_KEY` | Supabase, Project Settings, API: the secret key (`sb_secret_...`) or the older `service_role` key. **Secret.** Do not prefix with `VITE_`, do not commit it. |
 | `JUDGE0_RAPIDAPI_KEY` | Your RapidAPI key. Already set if `/api/judge0` works. |
 | `JUDGE0_RAPIDAPI_HOST` | For example `judge0-ce.p.rapidapi.com`. Already set if `/api/judge0` works. |
 
