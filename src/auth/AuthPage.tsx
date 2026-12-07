@@ -5,6 +5,9 @@ import { StatePanel } from '../components/StatePanel';
 import { SplitReveal } from '../ui/SplitReveal';
 import { EASE_PROOF, statusVariants } from '../ui/motion';
 import { PAGE_PATHS, safeNext } from '../lib/routes';
+import { checkUsernameAvailable } from '../lib/sync/profile';
+import { useDebouncedValue } from '../lib/useDebouncedValue';
+import { normalizeUsername, USERNAME_MAX, validateUsername } from '../lib/username';
 import { useAuth, type OAuthProvider } from './AuthProvider';
 import { readAuthError, withoutAuthError } from './redirect';
 
@@ -33,6 +36,8 @@ export const AuthPage: React.FC<{ mode: 'login' | 'signup' }> = ({ mode }) => {
   const nextQuery = params.get('next') ? `?next=${encodeURIComponent(next)}` : '';
 
   const [name, setName] = useState('');
+  const [username, setUsername] = useState('');
+  const [usernameAvailability, setUsernameAvailability] = useState<'idle' | 'checking' | 'available' | 'taken' | 'unknown'>('idle');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -45,6 +50,28 @@ export const AuthPage: React.FC<{ mode: 'login' | 'signup' }> = ({ mode }) => {
   const [confirmEmail, setConfirmEmail] = useState(false);
 
   const isSignup = mode === 'signup';
+  const typedUsername = normalizeUsername(username);
+  const settledUsername = useDebouncedValue(typedUsername, 300);
+  const usernameCheck = validateUsername(username);
+  const checkingUsername = Boolean(isSignup && usernameCheck.ok && (typedUsername !== settledUsername || usernameAvailability === 'checking'));
+  const usernameBlocked = isSignup && (!usernameCheck.ok || checkingUsername || usernameAvailability === 'taken');
+
+  useEffect(() => {
+    if (!isSignup) return;
+    const result = validateUsername(settledUsername);
+    if (!result.ok) {
+      setUsernameAvailability('idle');
+      return;
+    }
+    let active = true;
+    setUsernameAvailability('checking');
+    checkUsernameAvailable(result.value).then((free) => {
+      if (active) setUsernameAvailability(free === null ? 'unknown' : free ? 'available' : 'taken');
+    });
+    return () => {
+      active = false;
+    };
+  }, [isSignup, settledUsername]);
 
   // Once the reason is on screen, take it out of the address so a reload starts clean.
   useEffect(() => {
@@ -136,10 +163,12 @@ export const AuthPage: React.FC<{ mode: 'login' | 'signup' }> = ({ mode }) => {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (busy) return;
+    if (busy || usernameBlocked) return;
     setBusy(true);
     setError(null);
-    const failure = isSignup ? await signUp(email.trim(), password, name.trim(), next) : await signIn(email.trim(), password);
+    const failure = isSignup
+      ? await signUp(email.trim(), password, name.trim(), usernameCheck.ok ? usernameCheck.value : username, next)
+      : await signIn(email.trim(), password);
     setBusy(false);
     if (failure) {
       setError(failure);
@@ -148,6 +177,19 @@ export const AuthPage: React.FC<{ mode: 'login' | 'signup' }> = ({ mode }) => {
     // Signing in sets the user, and this page then redirects. Signing up may need an email click first.
     if (isSignup) setConfirmEmail(true);
   };
+
+  let usernameHint: { text: string; tone: 'muted' | 'danger' | 'ink' } = {
+    text: `3 to ${USERNAME_MAX} letters, numbers or underscores. Start with a letter.`,
+    tone: 'muted',
+  };
+  if (typedUsername && !usernameCheck.ok) {
+    usernameHint = { text: usernameCheck.message, tone: 'danger' };
+  } else if (usernameCheck.ok) {
+    if (checkingUsername) usernameHint = { text: 'Checking…', tone: 'muted' };
+    else if (usernameAvailability === 'available') usernameHint = { text: 'Available', tone: 'ink' };
+    else if (usernameAvailability === 'taken') usernameHint = { text: 'Already taken', tone: 'danger' };
+    else if (usernameAvailability === 'unknown') usernameHint = { text: 'Will verify when saving.', tone: 'muted' };
+  }
 
   return (
     <div className="grid w-full items-start gap-14 pt-2 lg:grid-cols-12 lg:pt-8">
@@ -189,9 +231,36 @@ export const AuthPage: React.FC<{ mode: 'login' | 'signup' }> = ({ mode }) => {
 
       <form onSubmit={submit} className="flex flex-col gap-7">
         {isSignup && (
-          <Field id="auth-name" label="Your name">
-            <input id="auth-name" required value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" className="field" />
-          </Field>
+          <>
+            <Field id="auth-name" label="Your name">
+              <input id="auth-name" required value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" className="field" />
+            </Field>
+            <Field id="auth-username" label="Username">
+              <input
+                id="auth-username"
+                required
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                autoComplete="username"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                maxLength={40}
+                aria-describedby="auth-username-hint"
+                aria-invalid={typedUsername.length > 0 && (!usernameCheck.ok || usernameAvailability === 'taken')}
+                className="field"
+              />
+              <p
+                id="auth-username-hint"
+                role="status"
+                className={`label mt-1 normal-case tracking-normal ${
+                  usernameHint.tone === 'danger' ? '!text-danger' : usernameHint.tone === 'ink' ? '!text-ink' : ''
+                }`}
+              >
+                {usernameHint.text}
+              </p>
+            </Field>
+          </>
         )}
         <Field id="auth-email" label="Email">
           <input id="auth-email" required type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" className="field" />
@@ -242,7 +311,7 @@ export const AuthPage: React.FC<{ mode: 'login' | 'signup' }> = ({ mode }) => {
           )}
         </AnimatePresence>
 
-        <button type="submit" disabled={busy} className="btn btn-primary btn-lg">
+        <button type="submit" disabled={busy || usernameBlocked} className="btn btn-primary btn-lg">
           {busy ? (
             <span className="inline-flex items-center gap-2.5">
               <span aria-hidden="true" className="h-1.5 w-1.5 animate-pulse bg-current" />

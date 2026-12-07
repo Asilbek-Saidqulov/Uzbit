@@ -7,6 +7,8 @@ export const USERNAME_MIN = 3;
 export const USERNAME_MAX = 20;
 /** A username can be changed again this many days after it was last changed. The first choice is free. */
 export const USERNAME_COOLDOWN_DAYS = 30;
+/** Stored in localStorage between sign-up and email confirmation so ProfileProvider can claim it automatically. */
+export const PENDING_USERNAME_KEY = 'uzbit:pending_username';
 
 /** Words nobody may take, so no one can pose as the site or as a page address. Keep in step with the migration. */
 export const RESERVED_USERNAMES: readonly string[] = [

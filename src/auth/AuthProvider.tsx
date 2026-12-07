@@ -1,6 +1,8 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
 import { backendConfigured, supabase } from '@/lib/supabase';
+import { claimUsername } from '@/lib/sync/profile';
+import { normalizeUsername, PENDING_USERNAME_KEY, validateUsername } from '@/lib/username';
 import { authRedirectUrl } from './redirect';
 
 /** Providers switched on in the Supabase dashboard (Authentication → Providers). */
@@ -13,7 +15,7 @@ export interface AuthState {
   loading: boolean;
   signIn: (email: string, password: string) => Promise<string | null>;
   /** `next` is the page to open after the confirmation link. Resolves to an error message, or null on success. */
-  signUp: (email: string, password: string, name: string, next?: string | null) => Promise<string | null>;
+  signUp: (email: string, password: string, name: string, username: string, next?: string | null) => Promise<string | null>;
   /** Sends the browser to the provider. When it succeeds the page navigates away, so there is nothing to wait for. */
   signInWithProvider: (provider: OAuthProvider, next?: string | null) => Promise<string | null>;
   /** Sends the confirmation email again, with a link to this site. */
@@ -50,18 +52,48 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return error ? error.message : null;
   }, []);
 
-  const signUp = useCallback(async (email: string, password: string, name: string, next?: string | null) => {
+  const signUp = useCallback(async (email: string, password: string, name: string, username: string, next?: string | null) => {
     if (!supabase) return 'Accounts are not set up yet.';
+    const cleanUsername = normalizeUsername(username);
+    const check = validateUsername(cleanUsername);
+    if (!check.ok) return check.message;
+
+    try {
+      window.localStorage.setItem(PENDING_USERNAME_KEY, check.value);
+    } catch {
+      /* ignore */
+    }
+
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
-      options: { data: { name }, emailRedirectTo: authRedirectUrl(next) },
+      options: { data: { name, username: check.value }, emailRedirectTo: authRedirectUrl(next) },
     });
-    if (error) return error.message;
+    if (error) {
+      try {
+        window.localStorage.removeItem(PENDING_USERNAME_KEY);
+      } catch {
+        /* ignore */
+      }
+      return error.message;
+    }
     // Supabase answers "success" for an address that already has an account, with no identities, and sends nothing.
     // Without this the learner would wait for an email that never comes.
     if (data.user && data.user.identities?.length === 0) {
+      try {
+        window.localStorage.removeItem(PENDING_USERNAME_KEY);
+      } catch {
+        /* ignore */
+      }
       return 'An account with this email already exists. Log in instead, or continue with Google or GitHub if you signed up that way.';
+    }
+    if (data.session) {
+      await claimUsername(check.value);
+      try {
+        window.localStorage.removeItem(PENDING_USERNAME_KEY);
+      } catch {
+        /* ignore */
+      }
     }
     return null;
   }, []);

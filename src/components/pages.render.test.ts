@@ -88,7 +88,8 @@ test('the leaderboard renders podium skeleton and loading state when configured'
   const text = html.replace(/<!-- -->/g, '').replace(/<[^>]*>/g, '');
   assert.match(text, /Leaderboard/);
   assert.match(text, /Loading standings/);
-  assert.match(html, /lg:grid-cols-3/);
+  assert.match(html, /lg:grid-cols-12/);
+  assert.match(html, /lg:col-span-6/);
 });
 
 test('the dashboard has a square for every lesson, each with a text label', () => {
@@ -225,6 +226,17 @@ test('with accounts on, log in and sign up both offer Google and GitHub next to 
     assert.match(html, /or with email/, mode);
     assert.match(html, /type="email"/, mode);
   }
+});
+
+test('sign up includes a live-validated username field, while log in does not', () => {
+  const signupHtml = renderAuthPage('signup', {});
+  assert.match(signupHtml, /id="auth-username"/);
+  assert.match(signupHtml, /autoCapitalize="none"/i);
+  assert.match(signupHtml, /autoCorrect="off"/i);
+  assert.match(signupHtml, /id="auth-username-hint"/);
+
+  const loginHtml = renderAuthPage('login', {});
+  assert.ok(!loginHtml.includes('id="auth-username"'));
 });
 
 test('without accounts there are no provider buttons to dead-end on', () => {

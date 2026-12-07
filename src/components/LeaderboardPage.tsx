@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { LayoutGroup, motion } from 'motion/react';
 import { useAuth } from '../auth/AuthProvider';
@@ -10,7 +10,7 @@ import {
   type LeaderboardSort,
 } from '../lib/profileTypes';
 import { PAGE_PATHS, profilePath } from '../lib/routes';
-import { tierFor } from '../lib/scoring';
+import { TIERS, tierFor } from '../lib/scoring';
 import { fetchLeaderboard, type LeaderboardResult } from '../lib/sync/leaderboard';
 import { TRANSITION_LAYOUT } from '../ui/motion';
 import { Reveal } from '../ui/Reveal';
@@ -43,7 +43,6 @@ function gapToNextRank(
 ): string {
   if (viewer.rank <= 1) return 'Leading the all-time board';
 
-  // Find the nearest entry strictly ahead of the viewer in the fetched list.
   let ahead: LeaderboardEntry | null = null;
   for (const e of entries) {
     if (e.rank < viewer.rank) ahead = e;
@@ -74,14 +73,15 @@ const PodiumCell: React.FC<{
   sortBy: LeaderboardSort;
   isCurrentUser: boolean;
 }> = ({ index, entry, sortBy, isCurrentUser }) => {
-  const padClass = index === 0 ? 'lg:pr-8' : index === 1 ? 'lg:px-8' : 'lg:pl-8';
+  const isLeader = index === 0;
+  const colSpan = isLeader ? 'lg:col-span-6 bg-panel/50 px-5 sm:px-6 lg:px-8' : 'lg:col-span-3 lg:px-7';
   const num = slotNumber(index);
 
   if (!entry) {
     return (
-      <div className={`flex flex-col justify-between gap-6 py-7 ${padClass}`}>
+      <div className={`flex flex-col justify-between gap-6 py-7 ${colSpan}`}>
         <div className="flex items-center justify-between gap-3">
-          <span className="label tabular-nums">{num}</span>
+          <span className="label tabular-nums">{isLeader ? `${num} · Leader` : num}</span>
         </div>
         <div className="flex flex-col gap-2">
           <p className="display text-[1.7rem] italic text-muted">Position open</p>
@@ -92,28 +92,40 @@ const PodiumCell: React.FC<{
     );
   }
 
+  const slotLabel = isLeader
+    ? isCurrentUser
+      ? `${num} · Leader · You`
+      : `${num} · Leader`
+    : num;
+
   return (
     <article
       aria-label={`Rank ${entry.rank}: ${entry.username}`}
       aria-current={isCurrentUser ? 'true' : undefined}
-      className={`flex flex-col justify-between gap-6 py-7 ${padClass} ${
-        isCurrentUser ? 'bg-ink/[0.025] px-4 lg:px-8' : ''
+      className={`flex flex-col justify-between gap-6 py-7 ${colSpan} ${
+        !isLeader && isCurrentUser ? 'bg-ink/[0.025] px-4 lg:px-7' : ''
       }`}
     >
       <div className="flex items-start justify-between gap-4">
         <div className="flex items-baseline gap-2.5">
-          <span className={`label !text-[0.75rem] tabular-nums ${index === 0 || isCurrentUser ? '!text-accent' : '!text-ink'}`}>
-            {num}
+          <span
+            className={`label !text-[0.75rem] tabular-nums ${
+              isLeader || isCurrentUser ? '!text-accent' : '!text-ink'
+            }`}
+          >
+            {slotLabel}
           </span>
-          {isCurrentUser && <span className="label !text-accent">You</span>}
+          {!isLeader && isCurrentUser && <span className="label !text-accent">You</span>}
         </div>
-        <TierEmblem rating={entry.rating} cell={10} />
+        <TierEmblem rating={entry.rating} cell={isLeader ? 12 : 10} />
       </div>
 
       <div className="min-w-0">
         <Link
           to={profilePath(entry.username)}
-          className="display link block truncate text-[clamp(1.65rem,2.5vw,2.2rem)] leading-tight text-ink"
+          className={`display link block truncate leading-tight text-ink ${
+            isLeader ? 'text-[2.2rem] sm:text-[2.5rem]' : 'text-[clamp(1.6rem,2.4vw,2.05rem)]'
+          }`}
         >
           {entry.username}
         </Link>
@@ -127,9 +139,9 @@ const PodiumCell: React.FC<{
           <div className="flex flex-col gap-1.5">
             <span className="label">Rating</span>
             <span
-              className={`num text-[clamp(2rem,3vw,2.7rem)] leading-none ${
-                sortBy === 'rating' ? 'text-ink' : 'text-muted'
-              }`}
+              className={`num leading-none ${
+                isLeader ? 'text-[clamp(2.3rem,3.6vw,3.1rem)]' : 'text-[clamp(1.9rem,2.8vw,2.4rem)]'
+              } ${sortBy === 'rating' ? 'text-ink' : 'text-muted'}`}
             >
               <CountUp value={entry.rating} />
             </span>
@@ -137,9 +149,9 @@ const PodiumCell: React.FC<{
           <div className="flex flex-col gap-1.5">
             <span className="label">XP</span>
             <span
-              className={`num text-[clamp(2rem,3vw,2.7rem)] leading-none ${
-                sortBy === 'xp' ? 'text-ink' : 'text-muted'
-              }`}
+              className={`num leading-none ${
+                isLeader ? 'text-[clamp(2.3rem,3.6vw,3.1rem)]' : 'text-[clamp(1.9rem,2.8vw,2.4rem)]'
+              } ${sortBy === 'xp' ? 'text-ink' : 'text-muted'}`}
             >
               <CountUp value={entry.xp} />
             </span>
@@ -151,6 +163,49 @@ const PodiumCell: React.FC<{
   );
 };
 
+const TierLadder: React.FC<{ rating: number }> = ({ rating }) => {
+  const progress = tierFor(rating);
+  return (
+    <div className="flex flex-col gap-5 border-t border-ink pt-6">
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="label">Tier ladder</span>
+        <span className="label !text-accent">{progress.tier.name}</span>
+      </div>
+
+      <p className="text-[0.95rem] text-muted tabular-nums">
+        {progress.next
+          ? `${progress.toNext} rating to reach ${progress.next.name}.`
+          : 'Top tier reached.'}
+      </p>
+
+      <ol className="border-t border-line">
+        {TIERS.map((tier) => {
+          const active = tier.name === progress.tier.name;
+          const reached = rating >= tier.min;
+          return (
+            <li
+              key={tier.name}
+              aria-current={active ? 'step' : undefined}
+              className={`flex items-center justify-between gap-3 border-b border-line py-3 ${
+                active ? 'border-l-2 border-l-accent bg-ink/[0.03] pl-3 pr-1' : ''
+              }`}
+            >
+              <div className="flex items-center gap-3">
+                <TierEmblem rating={tier.min} cell={5} />
+                <span className={`text-[0.95rem] ${active ? 'font-medium text-ink' : reached ? 'text-ink' : 'text-muted'}`}>
+                  {tier.name}
+                </span>
+                {active && <span className="label !text-accent">You</span>}
+              </div>
+              <span className="label tabular-nums">{tier.min}+</span>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+};
+
 export const LeaderboardPage: React.FC = () => {
   const navigate = useNavigate();
   const { user, configured } = useAuth();
@@ -159,6 +214,10 @@ export const LeaderboardPage: React.FC = () => {
   const [period] = useState<LeaderboardPeriod>('all_time');
   const [sortBy, setSortBy] = useState<LeaderboardSort>('rating');
   const [attempt, setAttempt] = useState(0);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [highlightedUser, setHighlightedUser] = useState<string | null>(null);
+  const rowRefs = useRef<Map<string, HTMLLIElement>>(new Map());
+
   const [state, setState] = useState<LeaderboardResult | { status: 'loading' }>(() =>
     configured ? { status: 'loading' } : { status: 'unconfigured' }
   );
@@ -185,9 +244,57 @@ export const LeaderboardPage: React.FC = () => {
   const totalCount = readyState?.totalCount ?? null;
 
   const podiumEntries = useMemo(() => (readyState ? readyState.entries.slice(0, 3) : []), [readyState]);
-  const restEntries = useMemo(() => (readyState ? readyState.entries.slice(3) : []), [readyState]);
+  const fullBoardUnderTen = Boolean(readyState && readyState.totalCount < 10);
+  const baseListEntries = useMemo(() => {
+    if (!readyState) return [];
+    return fullBoardUnderTen ? readyState.entries : readyState.entries.slice(3);
+  }, [readyState, fullBoardUnderTen]);
 
-  const renderPersonalRail = () => {
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const filteredEntries = useMemo(() => {
+    if (!normalizedQuery) return baseListEntries;
+    return baseListEntries.filter((entry) => entry.username.toLowerCase().includes(normalizedQuery));
+  }, [baseListEntries, normalizedQuery]);
+
+  const viewerOnPodium = Boolean(
+    viewerUsername && podiumEntries.some((entry) => entry.username === viewerUsername)
+  );
+  const viewerEntry = readyState?.viewerEntry ?? null;
+  const canJumpToMe = Boolean(
+    viewerUsername &&
+      viewerEntry &&
+      viewerEntry.rank >= 4 &&
+      baseListEntries.some((entry) => entry.username === viewerUsername)
+  );
+
+  useEffect(() => {
+    if (!highlightedUser) return;
+    const id = window.setTimeout(() => setHighlightedUser(null), 1800);
+    return () => window.clearTimeout(id);
+  }, [highlightedUser]);
+
+  const jumpToViewer = () => {
+    if (!viewerUsername) return;
+    if (searchQuery) setSearchQuery('');
+    requestAnimationFrame(() => {
+      const el = rowRefs.current.get(viewerUsername);
+      if (!el) return;
+      const reduced =
+        typeof window !== 'undefined' &&
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      el.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' });
+      setHighlightedUser(viewerUsername);
+    });
+  };
+
+  const renderLeftRail = () => {
+    if (viewerOnPodium && viewerUsername) {
+      const podiumMatch = podiumEntries.find((e) => e.username === viewerUsername);
+      const shownRating = podiumMatch?.rating ?? profile?.rating ?? 0;
+      return <TierLadder rating={shownRating} />;
+    }
+
     if (!user) {
       return (
         <div className="flex flex-col gap-5 border-t border-ink pt-6">
@@ -244,10 +351,9 @@ export const LeaderboardPage: React.FC = () => {
     }
 
     if (profile?.username) {
-      const entry = readyState?.viewerEntry ?? null;
-      const shownRating = entry?.rating ?? profile.rating;
-      const shownXp = entry?.xp ?? profile.xp;
-      const gapLine = entry && readyState ? gapToNextRank(readyState.entries, entry, sortBy) : null;
+      const shownRating = viewerEntry?.rating ?? profile.rating;
+      const shownXp = viewerEntry?.xp ?? profile.xp;
+      const gapLine = viewerEntry && readyState ? gapToNextRank(readyState.entries, viewerEntry, sortBy) : null;
 
       return (
         <div className="flex flex-col gap-6 border-t border-ink pt-6">
@@ -255,7 +361,7 @@ export const LeaderboardPage: React.FC = () => {
             <div className="flex flex-col gap-2">
               <span className="label !text-accent">Your rank</span>
               <span className="num text-[clamp(2.8rem,4.5vw,3.8rem)] leading-none text-ink">
-                {entry ? formatRank(entry.rank) : '—'}
+                {viewerEntry ? formatRank(viewerEntry.rank) : '—'}
               </span>
             </div>
             <TierEmblem rating={shownRating} cell={12} className="mt-1" />
@@ -399,15 +505,17 @@ export const LeaderboardPage: React.FC = () => {
         <div className="flex flex-col gap-10">
           <div
             aria-hidden="true"
-            className="grid border-y border-ink divide-y divide-line lg:grid-cols-3 lg:divide-x lg:divide-y-0"
+            className="grid border-y border-ink divide-y divide-line lg:grid-cols-12 lg:divide-x lg:divide-y-0"
           >
             {[0, 1, 2].map((idx) => (
               <div
                 key={idx}
-                className={`flex flex-col gap-6 py-7 ${idx === 0 ? 'lg:pr-8' : idx === 1 ? 'lg:px-8' : 'lg:pl-8'}`}
+                className={`flex flex-col gap-6 py-7 ${
+                  idx === 0 ? 'lg:col-span-6 bg-panel/50 px-5 sm:px-6 lg:px-8' : 'lg:col-span-3 lg:px-7'
+                }`}
               >
                 <div className="flex items-center justify-between">
-                  <span className="h-3 w-6 bg-line-subtle" />
+                  <span className="h-3 w-12 bg-line-subtle" />
                   <span className="h-8 w-8 bg-line-subtle" />
                 </div>
                 <span className="h-7 w-36 bg-line-subtle" />
@@ -466,12 +574,12 @@ export const LeaderboardPage: React.FC = () => {
         </div>
       )}
 
-      {/* Populated Broadsheet: 3-col Podium + 4/8 Asymmetric Lower Grid */}
+      {/* Populated Broadsheet: Asymmetric 6+3+3 Podium + 4/8 Lower Grid */}
       {state.status === 'ready' && state.entries.length > 0 && (
         <>
           <section
             aria-label="Top three learners"
-            className="snow-ledge grid border-y border-ink divide-y divide-line lg:grid-cols-3 lg:divide-x lg:divide-y-0"
+            className="snow-ledge grid border-y border-ink divide-y divide-line lg:grid-cols-12 lg:divide-x lg:divide-y-0"
           >
             {[0, 1, 2].map((idx) => {
               const entry = podiumEntries[idx];
@@ -481,30 +589,73 @@ export const LeaderboardPage: React.FC = () => {
           </section>
 
           <div className="grid gap-12 lg:grid-cols-12 lg:gap-0">
-            <aside aria-label="Personal standing" className="lg:col-span-4 lg:pr-10">
-              {renderPersonalRail()}
+            <aside
+              aria-label={viewerOnPodium ? 'Tier ladder' : 'Personal standing'}
+              className="lg:col-span-4 lg:pr-10"
+            >
+              {renderLeftRail()}
             </aside>
 
-            <Reveal as="section" aria-labelledby="standings-heading" className="flex flex-col gap-2 lg:col-span-8 lg:border-l lg:border-line lg:pl-10">
-              <div className="flex items-baseline justify-between gap-4 border-b border-ink pb-3">
+            <Reveal
+              as="section"
+              aria-labelledby="standings-heading"
+              className="flex flex-col gap-3 lg:col-span-8 lg:border-l lg:border-line lg:pl-10"
+            >
+              <div className="flex flex-wrap items-baseline justify-between gap-4 border-b border-ink pb-3">
                 <h2 id="standings-heading" className="display text-[1.75rem]">
-                  {restEntries.length > 0 ? 'Full standings' : 'More positions'}
+                  Full standings
                 </h2>
-                <span className="label tabular-nums">
-                  {restEntries.length > 0
-                    ? `Ranks #04–${formatRank(restEntries[restEntries.length - 1].rank)}`
-                    : `Sorted by ${sortLabel}`}
-                </span>
+                <div className="flex items-center gap-4">
+                  {canJumpToMe && (
+                    <button type="button" onClick={jumpToViewer} className="label link cursor-pointer !text-accent">
+                      Jump to me
+                    </button>
+                  )}
+                  <span className="label tabular-nums">
+                    {fullBoardUnderTen
+                      ? `Ranks #01–${formatRank(baseListEntries[baseListEntries.length - 1].rank)}`
+                      : `Ranks #04–${formatRank(baseListEntries[baseListEntries.length - 1].rank)}`}
+                    {' · '}
+                    {sortLabel}
+                  </span>
+                </div>
               </div>
 
-              {restEntries.length === 0 ? (
-                <div className="flex flex-col gap-4 py-6">
-                  <p className="max-w-[48ch] text-muted">
-                    Only {state.entries.length} {state.entries.length === 1 ? 'learner has' : 'learners have'} claimed a public handle so far. Ranks #04 and beyond will appear here as more learners join.
-                  </p>
-                  <Link to={PAGE_PATHS.code} className="label link self-start !text-ink">
-                    Solve a coding problem →
-                  </Link>
+              {state.entries.length > 5 && (
+                <div className="flex items-center gap-3 pb-1">
+                  <input
+                    type="search"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Filter by username…"
+                    aria-label="Filter standings by username"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    className="field w-full max-w-xs text-[0.9rem]"
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery('')}
+                      className="label link cursor-pointer shrink-0 !text-muted hover:!text-ink"
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {filteredEntries.length === 0 ? (
+                <div className="flex flex-col gap-3 py-6">
+                  <p className="text-muted">No learners match “{searchQuery.trim()}”.</p>
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    className="label link self-start cursor-pointer !text-ink"
+                  >
+                    Clear filter
+                  </button>
                 </div>
               ) : (
                 <>
@@ -521,14 +672,23 @@ export const LeaderboardPage: React.FC = () => {
                   </div>
 
                   <ul className="group/list">
-                    {restEntries.map((entry) => {
+                    {filteredEntries.map((entry) => {
                       const isCurrentUser = Boolean(viewerUsername && entry.username === viewerUsername);
+                      const isJumped = highlightedUser === entry.username;
                       return (
                         <li
                           key={entry.username}
+                          ref={(el) => {
+                            if (el) rowRefs.current.set(entry.username, el);
+                            else rowRefs.current.delete(entry.username);
+                          }}
                           aria-current={isCurrentUser ? 'true' : undefined}
                           className={`row-proof grid grid-cols-[2.6rem_auto_minmax(0,1fr)_auto] items-center gap-x-3 border-b border-line py-4 pr-1 motion-safe:transition-opacity motion-safe:duration-300 motion-safe:group-hover/list:opacity-45 motion-safe:hover:!opacity-100 motion-safe:focus-within:!opacity-100 sm:grid-cols-[3.5rem_2rem_minmax(0,1fr)_8.5rem_4.5rem_5rem] sm:gap-4 sm:pr-2 ${
-                            isCurrentUser ? 'border-l-2 border-l-accent bg-ink/[0.035] pl-3' : ''
+                            isJumped
+                              ? 'border-l-2 border-l-accent bg-accent-subtle/40 pl-3'
+                              : isCurrentUser
+                                ? 'border-l-2 border-l-accent bg-ink/[0.035] pl-3'
+                                : ''
                           }`}
                         >
                           <span

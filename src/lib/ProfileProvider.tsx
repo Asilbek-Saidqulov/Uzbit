@@ -1,7 +1,8 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../auth/AuthProvider';
 import type { MyProfile } from './profileTypes';
-import { fetchMyProfile } from './sync/profile';
+import { claimUsername, fetchMyProfile } from './sync/profile';
+import { PENDING_USERNAME_KEY, validateUsername } from './username';
 
 interface ProfileContextValue {
   /** The signed-in user's own profile, once loaded. Null when signed out or while loading. */
@@ -17,8 +18,10 @@ const ProfileContext = createContext<ProfileContextValue | null>(null);
 export const ProfileProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user } = useAuth();
   const userId = user?.id ?? null;
+  const metaUsername = typeof user?.user_metadata?.username === 'string' ? user.user_metadata.username : null;
   const [profile, setProfile] = useState<MyProfile | null>(null);
   const [loading, setLoading] = useState(false);
+  const claimedRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     if (!userId) {
@@ -28,15 +31,40 @@ export const ProfileProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
     let active = true;
     setLoading(true);
-    fetchMyProfile(userId).then((p) => {
+    fetchMyProfile(userId).then(async (p) => {
       if (!active) return;
+      if (p && p.username === null && !claimedRef.current.has(userId)) {
+        let pending: string | null = null;
+        try {
+          pending = window.localStorage.getItem(PENDING_USERNAME_KEY);
+          if (pending) window.localStorage.removeItem(PENDING_USERNAME_KEY);
+        } catch {
+          /* ignore */
+        }
+        const candidate = pending || metaUsername;
+        if (candidate) {
+          claimedRef.current.add(userId);
+          const check = validateUsername(candidate);
+          if (check.ok) {
+            const res = await claimUsername(check.value);
+            if (!active) return;
+            if (res.ok) {
+              const updated = await fetchMyProfile(userId);
+              if (!active) return;
+              setProfile(updated ?? p);
+              setLoading(false);
+              return;
+            }
+          }
+        }
+      }
       setProfile(p);
       setLoading(false);
     });
     return () => {
       active = false;
     };
-  }, [userId]);
+  }, [userId, metaUsername]);
 
   const refresh = useCallback(async () => {
     if (!userId) return;
