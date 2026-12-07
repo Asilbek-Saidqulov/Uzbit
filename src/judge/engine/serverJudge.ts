@@ -1,0 +1,191 @@
+/**
+ * Judging a submission on the server. No network and no database in this file: the code that runs a batch of
+ * programs is passed in (`runBatch`), so everything here can be tested with a fake judge.
+ *
+ * The server (api/submit.ts) is the only place a rated verdict is produced. It runs the learner's program on Judge0
+ * against the example tests plus the hidden tests, which never reach the browser.
+ */
+import { outputsMatch } from './compare';
+import { buildProgram } from './harness';
+import { mapJudge0 } from './judge0';
+import type { JudgeProblem, Language, TestCase, Verdict } from '../types';
+
+/** Languages a rated submission can use. TypeScript runs in the browser only, so it cannot be rated yet. */
+export const SERVER_LANGUAGES: readonly Language[] = ['python', 'javascript', 'cpp', 'rust'];
+
+/** One Judge0 batch holds at most 20 programs, and a problem never has more tests than that. */
+export const MAX_TESTS = 20;
+export const MAX_CODE_CHARS = 50_000;
+
+/**
+ * Judge0 language ids. C++ (GCC 9.2) and Rust (1.40) match what the existing proxy already allows.
+ * Python 3.11 and Node 18 are the newer ids; if your Judge0 does not have them, set the environment variables in
+ * SERVER_JUDGE.md to ids from your own /languages list.
+ */
+export const DEFAULT_LANGUAGE_IDS: Readonly<Record<'python' | 'javascript' | 'cpp' | 'rust', number>> = {
+  python: 92,
+  javascript: 93,
+  cpp: 54,
+  rust: 73,
+};
+
+export function languageIdFor(language: Language, overrides: Partial<Record<string, number>> = {}): number | undefined {
+  if (language !== 'python' && language !== 'javascript' && language !== 'cpp' && language !== 'rust') return undefined;
+  return overrides[language] ?? DEFAULT_LANGUAGE_IDS[language];
+}
+
+/** The CPU time Judge0 may give one run, in seconds: twice the problem's limit, at least 2 and at most 10. */
+export const cpuSecondsFor = (timeLimitMs: number): number => Math.min(10, Math.max(2, (timeLimitMs / 1000) * 2));
+
+/**
+ * The browser runs JavaScript with print(), input() and readAll() provided for you. Node has none of them,
+ * so the server defines the same three around the learner's code, with the same behaviour as the browser sandbox
+ * (src/judge/engine/worker.js): input() returns the next line and fails when there are none, readAll() returns all of stdin,
+ * and print() writes its arguments separated by spaces, formatting objects as JSON.
+ */
+export function nodeProgram(code: string): string {
+  return `const __stdin = require('fs').readFileSync(0, 'utf8');
+const __lines = __stdin.split('\\n').map((l) => l.replace(/\\r$/, ''));
+if (__lines.length && __lines[__lines.length - 1] === '') __lines.pop();
+let __cursor = 0;
+const __format = (v) => {
+  if (typeof v === 'string') return v;
+  if (v === undefined) return 'undefined';
+  if (typeof v === 'object' && v !== null) {
+    try { return JSON.stringify(v); } catch (e) { return String(v); }
+  }
+  return String(v);
+};
+const __print = (...args) => { process.stdout.write(args.map(__format).join(' ') + '\\n'); };
+const __warn = (...args) => { process.stderr.write(args.map(__format).join(' ') + '\\n'); };
+const __input = () => {
+  if (__cursor >= __lines.length) throw new Error('input(): no more lines on standard input');
+  return __lines[__cursor++];
+};
+const __readAll = () => __stdin;
+(function (console, print, input, readAll) {
+${code}
+})({ log: __print, info: __print, debug: __print, warn: __warn, error: __warn }, __print, __input, __readAll);
+`;
+}
+
+/** The exact program sent to Judge0: the learner's code, plus the harness for function problems, plus Node's helpers. */
+export function programFor(problem: JudgeProblem, code: string, language: Language): string {
+  const program = buildProgram(problem, code, language);
+  return language === 'javascript' ? nodeProgram(program) : program;
+}
+
+/** One program for the judge to run. */
+export interface Judge0Job {
+  source_code: string;
+  language_id: number;
+  stdin: string;
+  cpu_time_limit: number;
+}
+
+/** Runs the jobs and returns one Judge0-shaped result per job, in order. Null if the judge could not be reached. */
+export type RunBatch = (jobs: Judge0Job[]) => Promise<unknown[] | null>;
+
+export interface ServerResult {
+  verdict: Verdict;
+  message: string;
+  passed: number;
+  total: number;
+  maxTimeMs: number;
+}
+
+const firstLines = (text: string | undefined, n = 3) => (text ?? '').split('\n').slice(0, n).join('\n').trim();
+
+/**
+ * Judges one submission against `tests`. Hidden test data is never put in the result: messages name the test's
+ * position and nothing else. Tests are read in order and the first one that fails decides the verdict.
+ */
+export async function judgeOnServer(options: {
+  problem: JudgeProblem;
+  tests: readonly TestCase[];
+  code: string;
+  language: Language;
+  languageId: number;
+  runBatch: RunBatch;
+}): Promise<ServerResult> {
+  const { problem, tests, code, language, languageId, runBatch } = options;
+  const total = tests.length;
+  const unavailable = (message: string): ServerResult => ({ verdict: 'unavailable', message, passed: 0, total, maxTimeMs: 0 });
+
+  if (total === 0) return { verdict: 'accepted', message: 'No tests to run.', passed: 0, total: 0, maxTimeMs: 0 };
+  if (total > MAX_TESTS) return unavailable(`This problem has more than ${MAX_TESTS} tests.`);
+
+  const program = programFor(problem, code, language);
+  const cpu = cpuSecondsFor(problem.timeLimitMs);
+  const jobs: Judge0Job[] = tests.map((t) => ({ source_code: program, language_id: languageId, stdin: t.input, cpu_time_limit: cpu }));
+
+  let results: unknown[] | null;
+  try {
+    results = await runBatch(jobs);
+  } catch {
+    results = null;
+  }
+  if (!results || results.length !== total) return unavailable('The judge service could not be reached. Try again in a moment.');
+
+  let maxTimeMs = 0;
+  for (let i = 0; i < total; i++) {
+    const raw = mapJudge0(results[i], language);
+    maxTimeMs = Math.max(maxTimeMs, raw.timeMs);
+    const position = i + 1;
+    const hidden = !tests[i].example;
+    const done = (verdict: Verdict, message: string): ServerResult => ({ verdict, message, passed: i, total, maxTimeMs });
+
+    if (raw.kind === 'unavailable') return unavailable(raw.error || 'The judge service failed. Try again in a moment.');
+    if (raw.kind === 'compile') return done('compile_error', firstLines(raw.error) || 'Compilation failed.');
+    if (raw.kind === 'timeout') return done('time_limit', `Time limit exceeded on test ${position} (limit ${problem.timeLimitMs} ms).`);
+    if (raw.kind === 'runtime') {
+      // The error text of a hidden test can quote its input, so only an example's is shown.
+      return done('runtime_error', hidden ? `Runtime error on test ${position}.` : `Runtime error on test ${position}: ${raw.error ?? 'unknown error'}`);
+    }
+    if (!outputsMatch(raw.stdout, tests[i].output)) return done('wrong_answer', `Wrong answer on test ${position} of ${total}.`);
+  }
+  return { verdict: 'accepted', message: 'All tests passed.', passed: total, total, maxTimeMs };
+}
+
+/* ------------------------------------------------------------------ */
+/* The request the endpoint accepts                                    */
+/* ------------------------------------------------------------------ */
+
+export interface SubmitRequest {
+  problemId: string;
+  language: Language;
+  code: string;
+}
+
+export type SubmitCheck =
+  | { ok: true; value: SubmitRequest; problem: JudgeProblem }
+  | { ok: false; error: 'bad_request' | 'unsupported_language'; message: string };
+
+/** Validates a parsed request body and finds the problem. Anything that is not exactly right is refused. */
+export function checkSubmitRequest(body: unknown, getProblem: (id: string) => JudgeProblem | undefined): SubmitCheck {
+  const bad = (message: string): SubmitCheck => ({ ok: false, error: 'bad_request', message });
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return bad('Body must be a JSON object.');
+  const b = body as Record<string, unknown>;
+
+  if (typeof b.problemId !== 'string') return bad('problemId is required.');
+  const problem = getProblem(b.problemId);
+  if (!problem) return bad('Unknown problem.');
+
+  if (typeof b.language !== 'string') return bad('language is required.');
+  if (!problem.languages.includes(b.language as Language)) return bad('This problem does not accept that language.');
+  const language = b.language as Language;
+  if (!SERVER_LANGUAGES.includes(language)) {
+    return { ok: false, error: 'unsupported_language', message: 'Rated submissions support Python, JavaScript, C++ and Rust. TypeScript can be run but not rated yet.' };
+  }
+
+  if (typeof b.code !== 'string' || b.code.trim().length === 0) return bad('code is required.');
+  if (b.code.length > MAX_CODE_CHARS) return bad('code is too long.');
+
+  return { ok: true, value: { problemId: problem.id, language, code: b.code }, problem };
+}
+
+/** How often one person may submit. A submission costs several runs on the judge, which is paid for per run. */
+export const RATE_LIMITS: readonly { windowMs: number; max: number; label: string; retryAfterSeconds: number }[] = [
+  { windowMs: 60_000, max: 8, label: 'a minute', retryAfterSeconds: 15 },
+  { windowMs: 86_400_000, max: 200, label: 'a day', retryAfterSeconds: 3600 },
+];
