@@ -13,6 +13,7 @@ export const NAV_GROUPS: NavGroup[] = [
   { id: 'learn', label: 'Learn', tabs: ['curriculum', 'track', 'lesson', 'reference'] },
   { id: 'explore', label: 'Explore', tabs: ['graphing', 'geometry'] },
   { id: 'practice', label: 'Coding', tabs: ['code'] },
+  { id: 'leaderboard', label: 'Leaderboard', tabs: ['leaderboard'] },
 ];
 
 const LEARN_TOOLS: { id: AppTab; label: string }[] = [

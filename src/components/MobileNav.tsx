@@ -18,17 +18,17 @@ export const MobileNav: React.FC<MobileNavProps> = ({ groups, activeTab, onSelec
     style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
   >
     <LayoutGroup id="mobile-nav">
-      <ul className="mx-auto grid max-w-md grid-cols-4">
+      <ul className="mx-auto flex max-w-md items-center justify-between px-2">
         {groups.map((group) => {
           const active = group.tabs.includes(activeTab);
           return (
-            <li key={group.id}>
+            <li key={group.id} className="shrink-0">
               <motion.button
                 type="button"
                 whileTap={{ scale: 0.96 }}
                 onClick={() => onSelect(group.tabs[0])}
                 aria-current={active ? 'page' : undefined}
-                className={`label relative flex h-14 w-full items-center justify-center transition-colors duration-500 ${
+                className={`label relative flex h-14 items-center justify-center px-1.5 !text-[0.6rem] !tracking-[0.06em] transition-colors duration-500 min-[400px]:px-2 min-[400px]:!text-[0.65625rem] min-[400px]:!tracking-[0.1em] ${
                   active ? '!text-ink' : 'hover:text-ink'
                 }`}
               >
@@ -37,7 +37,7 @@ export const MobileNav: React.FC<MobileNavProps> = ({ groups, activeTab, onSelec
                     layoutId="mobile-nav-rule"
                     aria-hidden="true"
                     transition={TRANSITION_LAYOUT}
-                    className="absolute inset-x-3 top-[-1px] h-px bg-ink"
+                    className="absolute inset-x-1.5 top-[-1px] h-px bg-ink"
                   />
                 )}
                 {group.label}

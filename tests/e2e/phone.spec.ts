@@ -13,9 +13,15 @@ test('the graph toolbar stays inside a phone screen', async ({ page }) => {
 
 test('the phone navigation is reachable and named', async ({ page }) => {
   await page.goto('/');
-  for (const name of ['Dashboard', 'Learn', 'Explore', 'Coding']) {
+  for (const name of ['Dashboard', 'Learn', 'Explore', 'Coding', 'Leaderboard']) {
     await expect(page.locator('nav[aria-label="Main"]').getByRole('button', { name })).toBeVisible();
   }
+});
+
+test('the leaderboard does not scroll sideways on a phone', async ({ page }) => {
+  await page.goto('/leaderboard');
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
 });
 
 test('the dashboard does not scroll sideways on a phone', async ({ page }) => {

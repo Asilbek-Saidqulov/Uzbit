@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 const here = dirname(fileURLToPath(import.meta.url));
 const AXE = readFileSync(join(here, '../../node_modules/axe-core/axe.min.js'), 'utf8');
 
-const ROUTES = ['/', '/dashboard', '/login', '/signup', '/learn', '/learn/algebra/quadratics', '/learn/trigonometry/unit-circle', '/learn/discrete/de-morgan', '/learn/formulas', '/explore/graph', '/explore/geometry', '/practice'];
+const ROUTES = ['/', '/dashboard', '/leaderboard', '/login', '/signup', '/learn', '/learn/algebra/quadratics', '/learn/trigonometry/unit-circle', '/learn/discrete/de-morgan', '/learn/formulas', '/explore/graph', '/explore/geometry', '/practice'];
 
 for (const path of ROUTES) {
   test(`${path} has no serious or critical accessibility violations`, async ({ page }) => {

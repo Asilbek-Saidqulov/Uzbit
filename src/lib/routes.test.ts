@@ -8,6 +8,11 @@ test('fixed pages resolve to their tab', () => {
 
 test('a trailing slash does not matter', () => {
   assert.strictEqual(resolveRoute('/dashboard/')?.tab, 'dashboard');
+  assert.strictEqual(resolveRoute('/leaderboard/')?.tab, 'leaderboard');
+});
+
+test('leaderboard resolves to the leaderboard tab', () => {
+  assert.deepStrictEqual(resolveRoute('/leaderboard'), { tab: 'leaderboard' });
 });
 
 test('lessons and tracks resolve with their parameters', () => {

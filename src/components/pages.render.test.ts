@@ -7,6 +7,7 @@ import { AuthContext, AuthProvider, type AuthState } from '../auth/AuthProvider.
 import { AuthPage } from '../auth/AuthPage.tsx';
 import { ProgressProvider } from '../lib/ProgressProvider.tsx';
 import { Dashboard } from './Dashboard.tsx';
+import { LeaderboardPage } from './LeaderboardPage.tsx';
 import { ProfilePage } from './profile/ProfilePage.tsx';
 import { Landing } from './Landing.tsx';
 import { Footer } from './Footer.tsx';
@@ -51,6 +52,41 @@ test('the dashboard shows rating and XP, starting at zero for a new learner', ()
 test('a profile page starts in its loading state', () => {
   const html = render(React.createElement(ProfilePage, { username: 'aziz' }), '/u/aziz');
   assert.match(html, /Loading profile/);
+});
+
+test('the leaderboard renders its period tabs and local-only notice when unconfigured', () => {
+  const html = render(React.createElement(LeaderboardPage), '/leaderboard');
+  assert.match(html, /All-time/);
+  assert.match(html, /Monthly/);
+  assert.match(html, /Weekly/);
+  assert.match(html, /Daily/);
+  assert.match(html, /aria-disabled="true"/);
+  assert.match(html, /Standings are offline/);
+});
+
+test('the leaderboard renders summary and loading state when configured', () => {
+  const value: AuthState = {
+    configured: true,
+    user: null,
+    loading: false,
+    signIn: async () => null,
+    signUp: async () => null,
+    signInWithProvider: async () => null,
+    resendConfirmation: async () => null,
+    signOut: async () => {},
+  };
+  const html = renderToString(
+    React.createElement(
+      MemoryRouter,
+      { initialEntries: ['/leaderboard'] },
+      React.createElement(AuthContext.Provider, { value }, React.createElement(LeaderboardPage))
+    )
+  );
+  const text = html.replace(/<!-- -->/g, '').replace(/<[^>]*>/g, '');
+  assert.match(text, /All-time · by Rating/);
+  assert.match(text, /Ranked learners/);
+  assert.match(text, /Your standing/);
+  assert.match(text, /Loading standings/);
 });
 
 test('the dashboard has a square for every lesson, each with a text label', () => {
@@ -99,6 +135,7 @@ test('the footer links are real addresses, not old hash anchors', () => {
   const html = render(React.createElement(Footer, { tone: 'paper', onToneChange: () => {} }));
   assert.ok(!/href="#/.test(html));
   assert.match(html, /href="\/explore\/graph"/);
+  assert.match(html, /href="\/leaderboard"/);
   assert.match(html, /Reading surface/);
 });
 

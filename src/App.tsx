@@ -16,6 +16,7 @@ import { MobileNav } from './components/MobileNav.tsx';
 import { PageHead } from './components/PageHead.tsx';
 import { Landing } from './components/Landing.tsx';
 import { Dashboard } from './components/Dashboard.tsx';
+import { LeaderboardPage } from './components/LeaderboardPage.tsx';
 import { ProfilePage } from './components/profile/ProfilePage.tsx';
 import { LearnOverview } from './components/lessons/LearnOverview.tsx';
 import { LessonPage } from './components/lessons/LessonPage.tsx';
@@ -223,6 +224,15 @@ export default function App() {
                 {activeTab === 'overview' && <Landing />}
 
                 {activeTab === 'dashboard' && <Dashboard />}
+
+                {activeTab === 'leaderboard' && (
+                  <div className="flex flex-col gap-10">
+                    <PageHead kicker="Standings" title="Leaderboard">
+                      All-time rankings from server-verified coding solves and completed lessons.
+                    </PageHead>
+                    <LeaderboardPage />
+                  </div>
+                )}
 
                 {activeTab === 'profile' && route?.username && <ProfilePage username={route.username} />}
 

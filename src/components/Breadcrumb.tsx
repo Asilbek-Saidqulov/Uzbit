@@ -37,6 +37,8 @@ export function getBreadcrumbTrail(activeTab: AppTab, graphExpression?: string, 
   switch (activeTab) {
     case 'dashboard':
       return { items: [{ label: 'Dashboard' }] };
+    case 'leaderboard':
+      return { items: [{ label: 'Leaderboard' }] };
     case 'profile':
       return { items: [{ label: 'Dashboard', tab: 'dashboard' }, { label: 'Profile' }] };
     case 'graphing':

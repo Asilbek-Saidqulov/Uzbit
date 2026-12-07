@@ -1,3 +1,5 @@
+import { tierFor, type TierProgress } from './scoring.ts';
+
 /** Shapes and small pure helpers for profiles. No network here, so they can be tested on their own. */
 
 /** Your own profile row: includes things nobody else can see. */
@@ -19,6 +21,54 @@ export interface PublicProfile {
   solved: number;
   lessonsDone: number;
   createdAt: string;
+}
+
+export type LeaderboardPeriod = 'all_time' | 'monthly' | 'weekly' | 'daily';
+export type LeaderboardSort = 'rating' | 'xp';
+
+export interface LeaderboardEntry extends PublicProfile {
+  rank: number;
+  tier: TierProgress;
+}
+
+export function formatRank(rank: number): string {
+  const n = Math.max(1, Math.floor(rank));
+  return `#${n < 10 ? `0${n}` : n}`;
+}
+
+/**
+ * Parses, sorts, and assigns competition ranks (ties on rating+xp share a rank)
+ * to raw rows from public_profiles, deriving each learner's tier via tierFor(rating).
+ */
+export function rankLeaderboardRows(rows: readonly unknown[], sortBy: LeaderboardSort = 'rating'): LeaderboardEntry[] {
+  const profiles: PublicProfile[] = [];
+  for (const row of rows) {
+    const p = publicProfileFromRow(row);
+    if (p) profiles.push(p);
+  }
+
+  profiles.sort((a, b) => {
+    const primary = sortBy === 'xp' ? b.xp - a.xp : b.rating - a.rating;
+    if (primary !== 0) return primary;
+    const secondary = sortBy === 'xp' ? b.rating - a.rating : b.xp - a.xp;
+    if (secondary !== 0) return secondary;
+    const time = a.createdAt.localeCompare(b.createdAt);
+    if (time !== 0) return time;
+    return a.username.localeCompare(b.username);
+  });
+
+  let prevRank = 1;
+  return profiles.map((profile, idx) => {
+    const prev = idx > 0 ? profiles[idx - 1] : null;
+    const tied = prev !== null && prev.rating === profile.rating && prev.xp === profile.xp;
+    const rank = idx === 0 ? 1 : tied ? prevRank : idx + 1;
+    prevRank = rank;
+    return {
+      ...profile,
+      rank,
+      tier: tierFor(profile.rating),
+    };
+  });
 }
 
 const count = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 0);

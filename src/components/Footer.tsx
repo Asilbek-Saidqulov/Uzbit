@@ -65,6 +65,7 @@ export const Footer: React.FC<FooterProps> = ({ tone, onToneChange, snow, onSnow
         <Reveal className="flex flex-col gap-2.5" index={3}>
           <span className={HEADING}>Practice</span>
           <FooterLink to={PAGE_PATHS.code}>Coding problems</FooterLink>
+          <FooterLink to={PAGE_PATHS.leaderboard}>Leaderboard</FooterLink>
         </Reveal>
         <Reveal className="flex flex-col gap-2.5" index={4}>
           <span className={HEADING} id="tone-label">Reading surface</span>

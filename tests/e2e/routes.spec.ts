@@ -12,6 +12,7 @@ const ROUTES = [
   { path: '/explore/graph', name: 'graph' },
   { path: '/explore/geometry', name: 'geometry' },
   { path: '/practice', name: 'coding practice' },
+  { path: '/leaderboard', name: 'leaderboard' },
 ];
 
 for (const route of ROUTES) {

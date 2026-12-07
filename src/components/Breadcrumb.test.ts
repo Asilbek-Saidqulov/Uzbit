@@ -38,7 +38,7 @@ test('Only the last breadcrumb item is the current page', () => {
 });
 
 test('Breadcrumb never shows the old technical labels', () => {
-  for (const tab of ['graphing', 'geometry', 'code', 'curriculum', 'reference', 'overview', 'dashboard'] as const) {
+  for (const tab of ['graphing', 'geometry', 'code', 'curriculum', 'reference', 'overview', 'dashboard', 'leaderboard'] as const) {
     const text = labels(tab).join(' ');
     assert.ok(!/Overview|Sandbox|Bifurcation|Euclidean|Studio|JSXGraph/.test(text), `${tab}: ${text}`);
   }
@@ -46,4 +46,10 @@ test('Breadcrumb never shows the old technical labels', () => {
 
 test('A profile sits under the dashboard', () => {
   assert.deepStrictEqual(labels('profile'), ['Dashboard', 'Profile']);
+});
+
+test('Leaderboard has its own single-item trail', () => {
+  const trail = getBreadcrumbTrail('leaderboard');
+  assert.deepStrictEqual(trail.items.map((i) => i.label), ['Leaderboard']);
+  assert.strictEqual(trail.items[0].tab, undefined);
 });

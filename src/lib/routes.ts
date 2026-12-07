@@ -5,6 +5,7 @@ import { validateUsername } from './username.ts';
 export type AppTab =
   | 'overview'
   | 'dashboard'
+  | 'leaderboard'
   | 'login'
   | 'signup'
   | 'curriculum'
@@ -27,6 +28,7 @@ export interface ResolvedRoute {
 export const PAGE_PATHS: Record<Exclude<AppTab, 'track' | 'lesson' | 'profile'>, string> = {
   overview: '/',
   dashboard: '/dashboard',
+  leaderboard: '/leaderboard',
   login: '/login',
   signup: '/signup',
   curriculum: '/learn',
