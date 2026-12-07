@@ -88,8 +88,11 @@ test('the leaderboard renders podium skeleton and loading state when configured'
   const text = html.replace(/<!-- -->/g, '').replace(/<[^>]*>/g, '');
   assert.match(text, /Leaderboard/);
   assert.match(text, /Loading standings/);
-  assert.match(html, /lg:grid-cols-12/);
-  assert.match(html, /lg:col-span-6/);
+  assert.match(html, /lg:grid-cols-3 lg:items-end/);
+  assert.match(html, /order-1 lg:order-2/);
+  assert.match(html, /lg:min-h-\[320px\]/);
+  assert.match(html, /order-2 lg:order-1/);
+  assert.match(html, /order-3 lg:order-3/);
 });
 
 test('the dashboard has a square for every lesson, each with a text label', () => {
