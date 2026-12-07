@@ -225,14 +225,7 @@ export default function App() {
 
                 {activeTab === 'dashboard' && <Dashboard />}
 
-                {activeTab === 'leaderboard' && (
-                  <div className="flex flex-col gap-10">
-                    <PageHead kicker="Standings" title="Leaderboard">
-                      All-time rankings from server-verified coding solves and completed lessons.
-                    </PageHead>
-                    <LeaderboardPage />
-                  </div>
-                )}
+                {activeTab === 'leaderboard' && <LeaderboardPage />}
 
                 {activeTab === 'profile' && route?.username && <ProfilePage username={route.username} />}
 

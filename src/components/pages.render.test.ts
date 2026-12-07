@@ -54,17 +54,20 @@ test('a profile page starts in its loading state', () => {
   assert.match(html, /Loading profile/);
 });
 
-test('the leaderboard renders its period tabs and local-only notice when unconfigured', () => {
+test('the leaderboard renders its masthead, period tabs and local-only notice when unconfigured', () => {
   const html = render(React.createElement(LeaderboardPage), '/leaderboard');
-  assert.match(html, /All-time/);
-  assert.match(html, /Monthly/);
-  assert.match(html, /Weekly/);
-  assert.match(html, /Daily/);
+  const text = html.replace(/<!-- -->/g, '').replace(/<[^>]*>/g, '');
+  assert.match(text, /Standings/);
+  assert.match(text, /Leaderboard/);
+  assert.match(text, /All-time/);
+  assert.match(text, /Monthly/);
+  assert.match(text, /Weekly/);
+  assert.match(text, /Daily/);
   assert.match(html, /aria-disabled="true"/);
-  assert.match(html, /Standings are offline/);
+  assert.match(text, /Standings are offline/);
 });
 
-test('the leaderboard renders summary and loading state when configured', () => {
+test('the leaderboard renders podium skeleton and loading state when configured', () => {
   const value: AuthState = {
     configured: true,
     user: null,
@@ -83,10 +86,9 @@ test('the leaderboard renders summary and loading state when configured', () => 
     )
   );
   const text = html.replace(/<!-- -->/g, '').replace(/<[^>]*>/g, '');
-  assert.match(text, /All-time · by Rating/);
-  assert.match(text, /Ranked learners/);
-  assert.match(text, /Your standing/);
+  assert.match(text, /Leaderboard/);
   assert.match(text, /Loading standings/);
+  assert.match(html, /lg:grid-cols-3/);
 });
 
 test('the dashboard has a square for every lesson, each with a text label', () => {
