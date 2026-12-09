@@ -1,19 +1,31 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useRef } from 'react';
+import { useRevealOnView } from './useRevealOnView';
 
 interface RevealProps extends React.HTMLAttributes<HTMLElement> {
-  as?: 'div' | 'section' | 'li' | 'article' | 'p' | 'aside' | 'footer';
+  as?: 'div' | 'section' | 'li' | 'article' | 'p' | 'aside' | 'footer' | 'header' | 'figure' | 'ul' | 'ol';
   /** Position in a stagger: each step waits 75ms longer. */
   index?: number;
   /** Additional base delay in milliseconds. */
   delay?: number;
-  /** Reveal style: 'lift' (default fade + rise), 'clip' (editorial mask wipe), or 'fade'. */
-  variant?: 'lift' | 'clip' | 'fade';
+  /**
+   * Reveal style:
+   * - 'lift' (default): fade and rise
+   * - 'fade': opacity only
+   * - 'clip': editorial mask wipe, top to bottom
+   * - 'wipe' / 'wipe-l' / 'wipe-up': clip-path wipes from the right edge, the left edge and the bottom edge.
+   *   Put an img, picture, video or canvas as a direct child and it also eases out of a 1.18 scale as the wipe opens.
+   */
+  variant?: 'lift' | 'clip' | 'fade' | 'wipe' | 'wipe-l' | 'wipe-up';
 }
+
+/** Longest entrance transition in index.css (1.05s on transform and clip-path, 1.6s on a wiped image) plus a margin. */
+const ENTRANCE_MS = 1800;
 
 /**
  * Fades and lifts its content in once it scrolls into view. Without scripts, or when
  * IntersectionObserver is missing, the content is simply visible. Focus reveals it too,
- * so keyboard users never land on something invisible.
+ * so keyboard users never land on something invisible. When the entrance is over the element
+ * is marked `is-done`, so it stops carrying its stagger delay into later hovers and state changes.
  */
 export const Reveal: React.FC<RevealProps> = ({
   as: Tag = 'div',
@@ -27,30 +39,12 @@ export const Reveal: React.FC<RevealProps> = ({
 }) => {
   const ref = useRef<HTMLElement>(null);
 
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const show = () => el.classList.add('is-in');
-    if (typeof IntersectionObserver === 'undefined') {
-      show();
-      return;
-    }
-    const io = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((e) => e.isIntersecting)) {
-          show();
-          io.disconnect();
-        }
-      },
-      { rootMargin: '0px 0px -6% 0px', threshold: 0.04 }
-    );
-    io.observe(el);
-    el.addEventListener('focusin', show, { once: true });
-    return () => {
-      io.disconnect();
-      el.removeEventListener('focusin', show);
-    };
-  }, []);
+  useRevealOnView(ref, {
+    threshold: 0,
+    rootMargin: '0px 0px 120px 0px',
+    revealOnFocus: true,
+    settleMs: delay + index * 75 + ENTRANCE_MS,
+  });
 
   const Component = Tag as React.ElementType;
   return (

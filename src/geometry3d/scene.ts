@@ -560,7 +560,7 @@ function buildPolyScene(poly: Poly, segs: Seg[], size: number): SceneBuild {
     flat: true,
     size,
     minY,
-    cameraPosition: new THREE.Vector3(size * 1.25, size * 0.95, size * 1.9),
+    cameraPosition: new THREE.Vector3(size * 1.7, size * 1.3, size * 2.6),
   });
 }
 
@@ -630,7 +630,13 @@ export function buildRegularScene(shape: 'tetrahedron' | 'octahedron' | 'icosahe
     segs.push({ id: 'edge', a: v[pair[0]], b: v[pair[1]], color: COLORS.side });
     segs.push({ id: 'radius', a: origin, b: v[far], color: COLORS.radius, out: V(1, 0.2, 0.4) });
   }
-  return buildPolyScene(poly, segs, size);
+  const built = buildPolyScene(poly, segs, size);
+
+  if (shape === "dodecahedron") {
+    built.cameraPosition.multiplyScalar(1.3);
+  }
+
+  return built;
 }
 
 export function buildPyramidScene(p: PyramidParams): SceneBuild {

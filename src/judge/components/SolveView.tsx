@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
-import { CodeEditor, type JumpTarget } from './CodeEditor';
+import type { JumpTarget } from './CodeEditor';
 import { commandFor, Terminal, type TermEntry } from './Terminal';
 import { Magnetic } from '@/ui/Magnetic';
 import { Scramble } from '@/ui/Scramble';
@@ -15,6 +15,8 @@ import { computeScore, gainFromAttempt, tierFor, verifiedOnly } from '../../lib/
 import { submitForRating } from '../../lib/sync/submit';
 import { Celebration } from '../../components/profile/Celebration';
 import { getProblem } from '../data/problems';
+
+const CodeEditor = React.lazy(() => import('./CodeEditor').then(({ CodeEditor }) => ({ default: CodeEditor })));
 
 interface SolveViewProps {
   problem: JudgeProblem;
@@ -630,15 +632,17 @@ export const SolveView: React.FC<SolveViewProps> = ({
           </div>
         )}
 
-        <CodeEditor
-          value={code}
-          onChange={onCodeChange}
-          language={language}
-          onRun={onRun}
-          onSubmit={onSubmit}
-          markers={markers}
-          jumpTo={jumpTo}
-        />
+        <React.Suspense fallback={<div className="jw-notice" role="status"><p>Loading editor…</p></div>}>
+          <CodeEditor
+            value={code}
+            onChange={onCodeChange}
+            language={language}
+            onRun={onRun}
+            onSubmit={onSubmit}
+            markers={markers}
+            jumpTo={jumpTo}
+          />
+        </React.Suspense>
 
         {/* ----- Bottom panel ----- */}
         <div

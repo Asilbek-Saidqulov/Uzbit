@@ -1,4 +1,5 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useRef } from 'react';
+import { useRevealOnView } from './useRevealOnView';
 
 interface SplitRevealProps {
   text: string;
@@ -14,32 +15,15 @@ interface SplitRevealProps {
 /**
  * A heading whose words rise out of a mask, one after another. Mount it with a new `key`
  * to play it again. The words are hidden from assistive tech and the full text is read once.
+ *
+ * To compose a headline from several lines, use a plain heading and give each line its own
+ * SplitReveal with as="span", className="block" and a larger `delay` for each later line.
  */
 export const SplitReveal: React.FC<SplitRevealProps> = ({ text, as: Tag = 'span', className, id, delay = 0, inView = false }) => {
   const ref = useRef<HTMLElement>(null);
   const words = text.split(/\s+/).filter(Boolean);
 
-  useEffect(() => {
-    if (!inView) return;
-    const el = ref.current;
-    if (!el) return;
-    const show = () => el.classList.add('is-in');
-    if (typeof IntersectionObserver === 'undefined') {
-      show();
-      return;
-    }
-    const io = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((e) => e.isIntersecting)) {
-          show();
-          io.disconnect();
-        }
-      },
-      { rootMargin: '0px 0px -6% 0px', threshold: 0.05 }
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, [inView]);
+  useRevealOnView(ref, { enabled: inView });
 
   const Component = Tag as React.ElementType;
   return (

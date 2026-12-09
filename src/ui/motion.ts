@@ -5,12 +5,16 @@ import type { Transition, Variants } from 'motion/react';
  * Press Proof Motion Language
  *
  * Weighted deceleration (`[0.16, 1, 0.3, 1]`) for arrivals; crisp acceleration
- * (`[0.7, 0, 0.84, 0]`) for exits. Only GPU-friendly properties (`transform`,
- * `opacity`, `clip-path`) animate.
+ * (`[0.7, 0, 0.84, 0]`) for exits; a symmetric curve (`[0.76, 0, 0.24, 1]`) for long,
+ * cinematic travels. Only GPU-friendly properties (`transform`, `opacity`, `clip-path`)
+ * animate, with one documented exception: `collapseVariants` animates height.
+ *
+ * These curves mirror the CSS tokens `--ease` and `--ease-inout` in index.css.
  */
 
 export const EASE_PROOF = [0.16, 1, 0.3, 1] as const;
 export const EASE_EXIT = [0.7, 0, 0.84, 0] as const;
+export const EASE_INOUT = [0.76, 0, 0.24, 1] as const;
 
 export const DUR_MICRO = 0.16;
 export const DUR_FAST = 0.24;
@@ -38,18 +42,33 @@ export const TRANSITION_LAYOUT: Transition = {
   ease: EASE_PROOF,
 };
 
-/** Route / page transition: crisp exit, weighted editorial arrival. */
+/** For long, deliberate movements (wipes, curtains) where both ends should feel weighted. */
+export const TRANSITION_INOUT: Transition = {
+  duration: DUR_CLIP,
+  ease: EASE_INOUT,
+};
+
+/**
+ * Route / page transition.
+ *
+ * The app swaps pages with AnimatePresence mode="wait", so the exit and the entrance run one
+ * after the other. To keep that from feeling slow, the exit is a very short, opacity-only fade
+ * (nothing travels), and the entrance becomes visible quickly (opacity settles in 0.32s) while the
+ * lift keeps decelerating for 0.72s, so the page is readable almost at once but still lands with weight.
+ */
 export const pageVariants: Variants = {
-  initial: { opacity: 0, y: 10 },
+  initial: { opacity: 0, y: 18 },
   enter: {
     opacity: 1,
     y: 0,
-    transition: { duration: 0.42, ease: EASE_PROOF },
+    transition: {
+      opacity: { duration: 0.32, ease: EASE_PROOF },
+      y: { duration: 0.72, ease: EASE_PROOF },
+    },
   },
   exit: {
     opacity: 0,
-    y: -6,
-    transition: { duration: 0.18, ease: EASE_EXIT },
+    transition: { duration: 0.14, ease: EASE_EXIT },
   },
 };
 
@@ -89,7 +108,13 @@ export const popoverVariants: Variants = {
   exit: { opacity: 0, y: -4, scale: 0.98, transition: { duration: 0.15, ease: EASE_EXIT } },
 };
 
-/** Expandable accordion / details content. */
+/**
+ * Expandable accordion / details content.
+ *
+ * Note: this is the one variant that animates `height`, which is a layout property and not
+ * GPU-composited. It is fine for short, occasional content. For anything large or frequent,
+ * prefer a clip-path or transform reveal (see clipRevealVariants).
+ */
 export const collapseVariants: Variants = {
   initial: { opacity: 0, height: 0 },
   enter: {

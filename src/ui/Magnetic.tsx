@@ -10,7 +10,10 @@ interface MagneticProps {
 
 /**
  * Leans its content toward the pointer, then settles back with a long deceleration.
- * The pointer is read on the window, so no invisible padding box ever covers a neighbour.
+ * While following, the content answers in 0.3s so it feels attached to the pointer; on release it
+ * falls back to the slow 0.8s curve of .mag-in in index.css, which is what gives it weight.
+ * The pointer is read on the window, so no invisible padding box ever covers a neighbour,
+ * and pointer events are handled once per frame.
  * Off for touch input and for reduced motion.
  */
 export const Magnetic: React.FC<MagneticProps> = ({ strength = 0.28, reach = 36, children }) => {
@@ -26,32 +29,53 @@ export const Magnetic: React.FC<MagneticProps> = ({ strength = 0.28, reach = 36,
     if (!fine || calm) return;
 
     let leaning = false;
+    let frame = 0;
+    let px = 0;
+    let py = 0;
+
     const reset = () => {
-      if (leaning) {
-        i.style.transform = '';
-        leaning = false;
-      }
+      if (!leaning) return;
+      i.style.transition = ''; // back to the slow, weighted release from .mag-in
+      i.style.transform = '';
+      leaning = false;
     };
-    const onMove = (e: PointerEvent) => {
+
+    const apply = () => {
+      frame = 0;
+      // The outer box never moves (only the inner one does), so this rectangle is stable.
       const r = o.getBoundingClientRect();
-      const near =
-        e.clientX > r.left - reach && e.clientX < r.right + reach && e.clientY > r.top - reach && e.clientY < r.bottom + reach;
+      const near = px > r.left - reach && px < r.right + reach && py > r.top - reach && py < r.bottom + reach;
       if (!near) {
         reset();
         return;
       }
-      const dx = (e.clientX - (r.left + r.width / 2)) * strength;
-      const dy = (e.clientY - (r.top + r.height / 2)) * strength;
+      const dx = (px - (r.left + r.width / 2)) * strength;
+      const dy = (py - (r.top + r.height / 2)) * strength;
+      i.style.transition = 'transform 0.3s var(--ease)';
       i.style.transform = `translate3d(${dx.toFixed(2)}px, ${dy.toFixed(2)}px, 0)`;
       leaning = true;
     };
+
+    const onMove = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse') return;
+      px = e.clientX;
+      py = e.clientY;
+      if (!frame) frame = requestAnimationFrame(apply);
+    };
+
+    const root = document.documentElement;
     window.addEventListener('pointermove', onMove, { passive: true });
     window.addEventListener('blur', reset);
-    document.addEventListener('mouseleave', reset);
+    // The page moves under a still pointer (smooth scrolling), so a lean from before the scroll would be stale.
+    window.addEventListener('scroll', reset, { passive: true });
+    root.addEventListener('pointerleave', reset);
     return () => {
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('blur', reset);
-      document.removeEventListener('mouseleave', reset);
+      window.removeEventListener('scroll', reset);
+      root.removeEventListener('pointerleave', reset);
+      cancelAnimationFrame(frame);
+      reset();
     };
   }, [strength, reach]);
 
