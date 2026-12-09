@@ -340,7 +340,7 @@ export const GeometryCalculator: React.FC = () => {
               {SHAPE_GROUPS.map((group) => (
                 <div key={group.label} className="flex flex-wrap items-center gap-2">
                   <span className="label w-28 shrink-0">{group.label}</span>
-                  <div className="-mx-[0.7rem] flex flex-wrap">
+                  <div className="-mx-[0..7rem] flex flex-wrap">
                     {group.shapes.map((s) => {
                       const active = shape === s.id;
                       return (
@@ -392,7 +392,7 @@ export const GeometryCalculator: React.FC = () => {
 
         <div
           ref={viewportRef}
-          className="relative h-[480px] rounded-none border border-slate-800 bg-slate-950 overflow-hidden"
+          className="relative h-120 rounded-none border border-slate-800 bg-slate-950 overflow-hidden"
         >
           <div ref={canvasHostRef} className="absolute inset-0" />
 
@@ -408,7 +408,7 @@ export const GeometryCalculator: React.FC = () => {
                   }}
                   onClick={() => openEditor(d.id)}
                   aria-label={`${d.symbol} = ${d.kind === 'angle' ? `${d.value.toFixed(1)}°` : `${d.value.toFixed(2)} ${unit}`}, edit ${d.name}`}
-                  className={`btn btn-secondary btn-sm absolute left-0 top-0 pointer-events-auto whitespace-nowrap font-sans tabular-nums text-xs normal-case tracking-normal ${ active ? '' : d.kind === 'angle' ? '' : 'none' }`}
+                  className={`btn btn-secondary btn-sm absolute left-0 top-0 pointer-events-auto whitespace-nowrap font-sans tabular-nums text-xs normal-case tracking-normal ${active ? '' : d.kind === 'angle' ? '' : 'none'}`}
                 >
                   {d.symbol} = {d.kind === 'angle' ? formatValue(d) : `${d.value.toFixed(2)}${suffixFor('', unit)}`}
                 </button>
@@ -504,9 +504,8 @@ export const GeometryCalculator: React.FC = () => {
               return (
                 <div
                   key={d.id}
-                  className={`flex flex-col gap-1 rounded-none border p-2.5 transition-colors ${
-                    selectedDim === d.id ? 'border-indigo-500 bg-indigo-950/30' : 'border-slate-800 bg-slate-950/50'
-                  }`}
+                  className={`flex flex-col gap-1 rounded-none border p-2.5 transition-colors ${selectedDim === d.id ? 'border-indigo-500 bg-indigo-950/30' : 'border-slate-800 bg-slate-950/50'
+                    }`}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs text-slate-300">
@@ -566,7 +565,7 @@ export const GeometryCalculator: React.FC = () => {
             {summary.map((m) => (
               <div key={m.label} className="flex flex-col">
                 <span className="text-[11px] uppercase tracking-wider text-slate-500">{m.label}</span>
-                <span className="text-2xl font-bold font-sans tabular-nums text-indigo-300 tabular-nums">
+                <span className="text-2xl font-bold font-sans tabular-nums text-indigo-300">
                   {m.value}
                   <span className="text-xs text-slate-500 ml-1">{suffixFor(m.label, unit).trim()}</span>
                 </span>
@@ -575,7 +574,7 @@ export const GeometryCalculator: React.FC = () => {
           </div>
 
           <LayoutGroup id="geometry-detail-tabs">
-            <div className="-mx-[0.7rem] flex border-b border-line">
+            <div className="mx-[-0.7rem] flex border-b border-line">
               {(['measure', 'steps'] as const).map((t) => {
                 const active = tab === t;
                 return (

@@ -25,7 +25,7 @@ uniform vec2 u_pointer;
 uniform float u_pointerWeight;
 uniform vec3 u_line;
 uniform vec3 u_accent;
-uniform vec4 u_quiet; // cx, cy, rx, ry in CSS px
+uniform vec4 u_quiet;
 
 out vec4 outColor;
 
@@ -36,11 +36,9 @@ float quietMask(vec2 p) {
 }
 
 float scalarField(vec2 p, vec2 pointer, float pWeight, float t, float scrollY) {
-    // Aspect-corrected normalized coordinates
     vec2 uv = (p - 0.5 * u_res) / min(u_res.x, u_res.y);
     uv.y += scrollY * 0.00025;
 
-    // Elastic cursor lensing
     vec2 ptrUv = (pointer - 0.5 * u_res) / min(u_res.x, u_res.y);
     ptrUv.y += scrollY * 0.00025;
     vec2 dp = uv - ptrUv;
@@ -48,7 +46,6 @@ float scalarField(vec2 p, vec2 pointer, float pWeight, float t, float scrollY) {
     float warp = exp(-d2 * 9.5) * pWeight;
     uv -= dp * warp * 0.22;
 
-    // Coupled harmonic + radial mathematical field
     float wave =
         sin(uv.x * 3.1 + t * 0.22) * cos(uv.y * 2.6 - t * 0.17) +
         0.45 * sin((uv.x + uv.y) * 4.2 - t * 0.14) +
@@ -58,17 +55,14 @@ float scalarField(vec2 p, vec2 pointer, float pWeight, float t, float scrollY) {
 }
 
 void main() {
-    // Flip Y to match top-left CSS coordinates
     vec2 cssPos = vec2(gl_FragCoord.x, u_res.y - gl_FragCoord.y);
 
     float f = scalarField(cssPos, u_pointer, u_pointerWeight, u_time, u_scroll);
 
-    // Fine contours
     float bands = f * 4.2;
     float distToLine = abs(fract(bands - 0.5) - 0.5) / max(fwidth(bands), 0.0001);
     float fineContour = 1.0 - smoothstep(0.0, 1.25, distToLine);
 
-    // Every 4th contour is a bolder "index" contour
     float majorBands = bands * 0.25;
     float distToMajor = abs(fract(majorBands - 0.5) - 0.5) / max(fwidth(majorBands), 0.0001);
     float majorContour = 1.0 - smoothstep(0.0, 1.45, distToMajor);
@@ -92,7 +86,7 @@ function readRGB(style: CSSStyleDeclaration, token: string, fallback: RGB): RGB 
     return fallback;
 }
 
-export default function DraftingFieldShader() {
+export default function DraftingField() {
     const canvasRef = useRef<HTMLCanvasElement>(null);
 
     useEffect(() => {
@@ -200,7 +194,7 @@ export default function DraftingFieldShader() {
             canvas.width = Math.round(width * dpr);
             canvas.height = Math.round(height * dpr);
             canvas.style.width = `${width}px`;
-            canvas.style.height = `${height} px`;
+            canvas.style.height = `${height}px`;
             gl.viewport(0, 0, canvas.width, canvas.height);
 
             refreshPalette();
@@ -269,9 +263,23 @@ export default function DraftingFieldShader() {
             pActive = true;
         };
 
+        const onPointerOut = (e: PointerEvent) => {
+            if (!e.relatedTarget) pActive = false;
+        };
+
         const onScroll = () => {
             scrollY = window.scrollY;
             updateQuiet();
+        };
+
+        const onVisibilityChange = () => {
+            if (document.hidden) {
+                if (raf) cancelAnimationFrame(raf);
+                raf = 0;
+                lastTime = 0;
+            } else if (!raf) {
+                raf = requestAnimationFrame(frame);
+            }
         };
 
         const themeObserver = new MutationObserver(refreshPalette);
@@ -282,7 +290,9 @@ export default function DraftingFieldShader() {
 
         window.addEventListener("resize", resize);
         window.addEventListener("pointermove", onPointerMove, { passive: true });
+        window.addEventListener("pointerout", onPointerOut);
         window.addEventListener("scroll", onScroll, { passive: true });
+        document.addEventListener("visibilitychange", onVisibilityChange);
         resize();
 
         return () => {
@@ -290,7 +300,9 @@ export default function DraftingFieldShader() {
             themeObserver.disconnect();
             window.removeEventListener("resize", resize);
             window.removeEventListener("pointermove", onPointerMove);
+            window.removeEventListener("pointerout", onPointerOut);
             window.removeEventListener("scroll", onScroll);
+            document.removeEventListener("visibilitychange", onVisibilityChange);
         };
     }, []);
 

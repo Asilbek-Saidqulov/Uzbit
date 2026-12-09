@@ -169,10 +169,9 @@ export default function App() {
   };
 
   const tone = toneFor(activeTab, preferredTone);
-
   // Snow management
   const [snow, setSnow] = useState<boolean>(
-    () => (typeof window === 'undefined' ? false : initialSnow())
+    () => (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('winter') === '1')
   );
 
   const [showCaption, setShowCaption] = useState<boolean>(
@@ -246,6 +245,7 @@ export default function App() {
         className={`
           app-shell
           tone-${tone}
+          ${snow ? 'is-snow' : ' '}
           relative isolate
           flex min-h-screen flex-col
           overflow-x-clip

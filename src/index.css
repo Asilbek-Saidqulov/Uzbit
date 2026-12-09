@@ -1497,8 +1497,10 @@ button:disabled {
     }
 
     html[data-cursor='link'] .cursor-dot {
-      --cursor-scale: 3;
-      opacity: 0.9;
+      --cursor-scale: 2.2;
+      background: transparent;
+      border: 1px solid rgb(var(--accent));
+      opacity: 0.95;
     }
 
     html[data-cursor='view'] .cursor-dot {
