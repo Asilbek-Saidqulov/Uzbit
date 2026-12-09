@@ -14,6 +14,9 @@ export interface AttemptRow {
   created_at: string;
   /** True when the server judged it. Only the server can write attempts. */
   verified?: boolean;
+  status?: Attempt['status'];
+  max_time_ms?: number;
+  message?: string;
 }
 
 export const MAX_HISTORY = 300;
@@ -31,6 +34,9 @@ export function toRow(attempt: Attempt, userId: string): AttemptRow {
     total: attempt.total,
     created_at: new Date(attempt.at).toISOString(),
     verified: attempt.verified === true,
+    status: attempt.status,
+    max_time_ms: attempt.maxTimeMs,
+    message: attempt.message,
   };
 }
 
@@ -45,6 +51,9 @@ export function fromRow(row: AttemptRow): Attempt {
     total: row.total,
     at: Date.parse(row.created_at),
     ...(row.verified === true ? { verified: true } : {}),
+    ...(row.status ? { status: row.status } : {}),
+    ...(typeof row.max_time_ms === 'number' ? { maxTimeMs: row.max_time_ms } : {}),
+    ...(typeof row.message === 'string' ? { message: row.message } : {}),
   };
 }
 
@@ -69,4 +78,45 @@ export async function fetchAttempts(userId: string): Promise<Attempt[] | null> {
     .limit(MAX_HISTORY);
   if (error || !data) return null;
   return (data as AttemptRow[]).map(fromRow);
+}
+
+export interface FeedSubmission {
+  id: string;
+  userId: string;
+  username: string;
+  problemId: string;
+  language: Attempt['language'];
+  status: 'queued' | 'sending' | 'checking' | 'judged' | 'failed';
+  verdict: Attempt['verdict'];
+  passed: number;
+  total: number;
+  maxTimeMs: number;
+  verified: boolean;
+  at: number;
+  queuePosition: number;
+}
+
+export async function fetchSubmissionFeed(): Promise<FeedSubmission[] | null> {
+  if (!supabase) return null;
+  const { data, error } = await supabase
+    .from('submission_feed')
+    .select('*')
+    .order('created_at', { ascending: false })
+    .limit(100);
+  if (error || !data) return null;
+  return (data as Record<string, unknown>[]).map((r) => ({
+    id: String(r.id),
+    userId: String(r.user_id),
+    username: String(r.username ?? 'anonymous'),
+    problemId: String(r.problem_id),
+    language: r.language as Attempt['language'],
+    status: (r.status as FeedSubmission['status']) ?? 'judged',
+    verdict: (r.verdict as Attempt['verdict']) ?? 'unavailable',
+    passed: Number(r.passed ?? 0),
+    total: Number(r.total ?? 0),
+    maxTimeMs: Number(r.max_time_ms ?? 0),
+    verified: r.verified === true,
+    at: Date.parse(String(r.created_at)),
+    queuePosition: Number(r.queue_position ?? 0),
+  }));
 }

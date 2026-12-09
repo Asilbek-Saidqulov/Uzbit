@@ -13,6 +13,22 @@ test('a submission survives a round trip through the database format', () => {
   assert.deepEqual(fromRow(row), original);
 });
 
+test('live queue fields survive a database round trip', () => {
+  const original: Attempt = {
+    ...a('22222222-2222-4222-8222-222222222222', Date.UTC(2026, 0, 2, 10, 31)),
+    status: 'checking',
+    maxTimeMs: 42,
+    message: 'Checking test cases.',
+  };
+  const row: AttemptRow = {
+    ...toRow(original, 'user-1'),
+    status: original.status,
+    max_time_ms: original.maxTimeMs,
+    message: original.message,
+  };
+  assert.deepEqual(fromRow(row), original);
+});
+
 test('merging keeps each submission once, newest first', () => {
   const local = [a('x', 3000), a('y', 1000)];
   const remote = [a('y', 1000), a('z', 2000)];

@@ -10,6 +10,7 @@ import { TRANSITION_LAYOUT, viewVariants } from '@/ui/motion';
 import { PROBLEMS, SANDBOX, getProblem } from './data/problems';
 import { defaultStarter } from './engine/harness';
 import { recommendNext } from './recommend';
+import { SubmissionsPanel } from './components/SubmissionsPanel';
 import {
   loadDraft,
   loadLastLanguage,
@@ -21,11 +22,12 @@ import {
 import type { JudgeProblem, Language } from './types';
 import './judge.css';
 
-type View = 'problems' | 'learn' | 'solve';
+type View = 'problems' | 'learn' | 'solve' | 'submissions';
 
 const SECTIONS: { id: View | 'sandbox'; label: string }[] = [
   { id: 'problems', label: 'Problems' },
   { id: 'learn', label: 'Lessons' },
+  { id: 'submissions', label: 'Submissions' },
   { id: 'sandbox', label: 'Sandbox' },
 ];
 
@@ -174,8 +176,15 @@ export const JudgeWorkspace: React.FC = () => {
   const isSandbox = problemId === SANDBOX.id;
 
   const folio =
-    view === 'solve' ? (isSandbox || !problem.code ? problem.title : `№ ${problem.code}`) : view === 'learn' ? 'Lessons' : 'The problem set';
-
+    view === 'solve'
+      ? isSandbox || !problem.code
+        ? problem.title
+        : `№ ${problem.code}`
+      : view === 'learn'
+        ? 'Lessons'
+        : view === 'submissions'
+          ? 'Submissions'
+          : 'The problem set';
   return (
     <div ref={wrapRef} className={`jw tone-night ${wideActive ? 'is-wide' : ''}`}>
       <header className="jw-bar">
@@ -281,6 +290,13 @@ export const JudgeWorkspace: React.FC = () => {
                 onAttempt={handleAttempt}
                 onRestoreAttempt={handleRestore}
                 wide={wideActive}
+              />
+            )}
+            {view === 'submissions' && (
+              <SubmissionsPanel
+                attempts={attempts}
+                onOpenProblem={openProblem}
+                onRestoreAttempt={handleRestore}
               />
             )}
           </motion.div>

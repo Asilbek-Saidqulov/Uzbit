@@ -186,6 +186,7 @@ export const SolveView: React.FC<SolveViewProps> = ({
   const [runningCommand, setRunningCommand] = useState<string | null>(null);
   const [markers, setMarkers] = useState<Diagnostic[]>([]);
   const [jumpTo, setJumpTo] = useState<JumpTarget | null>(null);
+  const [queueState, setQueueState] = useState<{ status: 'queued' | 'sending' | 'checking'; queuePosition: number } | null>(null);
   const entryId = useRef(0);
   const jump = (line: number, column: number) => setJumpTo({ line, column, nonce: ++entryId.current });
 
@@ -218,6 +219,7 @@ export const SolveView: React.FC<SolveViewProps> = ({
     setCustomRaw(null);
     setLastAction(null);
     setStopped(false);
+    setQueueState(null);
     setSelected(examples.length ? 0 : 'custom');
     setBottomTab('tests');
     setRunningCommand(null);
@@ -256,14 +258,20 @@ export const SolveView: React.FC<SolveViewProps> = ({
     // Without an account, or without a server set up for it, this becomes a practice run of the examples.
     let practice: 'signed_out' | 'not_configured' | null = null;
     if (action === 'submit') {
-      const outcome = await submitForRating({ problemId: problem.id, language, code });
+      setQueueState({ status: 'queued', queuePosition: 1 });
+      const outcome = await submitForRating({ problemId: problem.id, language, code }, (progress) => {
+        if (id !== runId.current) return;
+        setQueueState({ status: progress.status as 'queued' | 'sending' | 'checking', queuePosition: progress.queuePosition });
+        const label =
+          progress.status === 'queued'
+            ? `In queue (#${progress.queuePosition})…`
+            : progress.status === 'sending'
+              ? 'Sending to judge…'
+              : 'Checking test cases…';
+        setRunningCommand(label);
+      });
+      setQueueState(null);
       if (id !== runId.current) return;
-      if (outcome.status === 'failed') {
-        setRunningCommand(null);
-        appendNote(`✗ ${outcome.message}`, 'bad');
-        setBusy(null);
-        return;
-      }
       if (outcome.status === 'judged') {
         const rated = outcome.attempt;
         setRunningCommand(null);
@@ -272,10 +280,10 @@ export const SolveView: React.FC<SolveViewProps> = ({
         // Rating earned: only the first accepted solution of a problem adds any.
         const gain = accepted
           ? gainFromAttempt(
-              verifiedOnly(attempts).filter((a) => a.problemId === problem.id),
-              rated,
-              () => problem.difficulty
-            )
+            verifiedOnly(attempts).filter((a) => a.problemId === problem.id),
+            rated,
+            () => problem.difficulty
+          )
           : 0;
         appendNote(
           accepted
@@ -288,7 +296,7 @@ export const SolveView: React.FC<SolveViewProps> = ({
         if (gain > 0) celebrate(gain);
         return;
       }
-      practice = outcome.reason;
+      practice = outcome.status === 'practice' ? outcome.reason : null;
     }
 
     const result = await judgeCode({
@@ -313,15 +321,15 @@ export const SolveView: React.FC<SolveViewProps> = ({
     // A practice attempt is kept on this device, without the verified mark, so it never counts toward rating.
     const submitted: Attempt | null = practice
       ? {
-          id: newId(),
-          problemId: problem.id,
-          language,
-          code,
-          verdict: result.verdict,
-          passed: result.passed,
-          total: result.total,
-          at: Date.now(),
-        }
+        id: newId(),
+        problemId: problem.id,
+        language,
+        code,
+        verdict: result.verdict,
+        passed: result.passed,
+        total: result.total,
+        at: Date.now(),
+      }
       : null;
     appendNote(
       result.verdict === 'accepted'
@@ -778,6 +786,7 @@ export const SolveView: React.FC<SolveViewProps> = ({
                     report={report}
                     reportKey={reportKey}
                     customRaw={customRaw}
+                    queueState={queueState}
                     language={language}
                     onSwitchLanguage={() => onLanguageChange('python')}
                     onRetry={onRun}
@@ -826,22 +835,27 @@ const ResultPanel: React.FC<{
   report: JudgeReport | null;
   reportKey: number;
   customRaw: RawResult | null;
+  queueState: { status: 'queued' | 'sending' | 'checking'; queuePosition: number } | null;
   language: Language;
   onSwitchLanguage: () => void;
   onRetry: () => void;
-}> = ({ busy, stopped, lastAction, report, reportKey, customRaw, language, onSwitchLanguage, onRetry }) => {
+}> = ({ busy, stopped, lastAction, report, reportKey, customRaw, queueState, language, onSwitchLanguage, onRetry }) => {
   if (busy) {
-    return (
-      <Notice
-        loading
-        title="Running your code."
-        body={
-          language === 'python'
-            ? 'The first Python run starts the interpreter, which takes a few seconds. After that it is quick.'
-            : 'Checking your program against the tests.'
-        }
-      />
-    );
+    const title =
+      busy === 'submit' && queueState
+        ? queueState.status === 'queued'
+          ? `In queue · Position #${queueState.queuePosition}`
+          : queueState.status === 'sending'
+            ? 'Sending to judge…'
+            : 'Checking test cases…'
+        : 'Running your code.';
+    const body =
+      busy === 'submit' && queueState
+        ? 'Submissions are judged one by one in the order received.'
+        : language === 'python'
+          ? 'The first Python run starts the interpreter, which takes a few seconds. After that it is quick.'
+          : 'Checking your program against the tests.';
+    return <Notice loading title={title} body={body} />;
   }
   if (stopped) return <Notice title="Run stopped." body="Press Run or Submit to go again." />;
 

@@ -8,6 +8,8 @@ const LAST_LANGUAGE_KEY = 'uzbit-judge:last-language:v1';
 const WIDE_KEY = 'uzbit-judge:wide:v1';
 const MAX_ATTEMPTS = 300;
 
+export type SubmissionStatus = 'queued' | 'sending' | 'checking' | 'judged' | 'failed';
+
 export interface Attempt {
   id: string;
   problemId: string;
@@ -17,8 +19,12 @@ export interface Attempt {
   passed: number;
   total: number;
   at: number;
-  /** True only for an attempt the server judged. Only these count toward rating. */
   verified?: boolean;
+  /** Live queue lifecycle for server submissions. Undefined/judged for completed runs. */
+  status?: SubmissionStatus;
+  queuePosition?: number;
+  maxTimeMs?: number;
+  message?: string;
 }
 
 const draftKey = (problemId: string, language: Language) => `uzbit-judge:draft:${problemId}:${language}`;
