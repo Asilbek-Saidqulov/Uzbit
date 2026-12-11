@@ -19,7 +19,7 @@ export const PENALTY_PER_FAIL = 1;
 /** ...but never more than this share of the problem's points, so a solved problem is always worth something. */
 export const MAX_PENALTY_SHARE = 0.3;
 /** Only these verdicts count as a failed try. A compile error or an unavailable runner is not held against anyone. */
-export const FAILED_VERDICTS: readonly string[] = ['wrong_answer', 'runtime_error', 'time_limit'];
+export const FAILED_VERDICTS: readonly string[] = ['wrong_answer', 'runtime_error'];
 
 export interface ScoringAttempt {
   problemId: string;

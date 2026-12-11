@@ -8,8 +8,8 @@ import { RESERVED_USERNAMES, USERNAME_COOLDOWN_DAYS, USERNAME_MAX, USERNAME_MIN 
 /* The database works out public rating and XP, the browser works out your own. These tests keep the two rulebooks identical. */
 
 const sql = readFileSync(new URL('../../supabase/migrations/0003_usernames_and_scores.sql', import.meta.url), 'utf8');
-/** 0004 redefines recompute_stats to count verified attempts only, so the scoring rules are read from there. */
-const verified = readFileSync(new URL('../../supabase/migrations/0004_verified_attempts.sql', import.meta.url), 'utf8');
+/** 0008 redefines recompute_stats to stop penalising time_limit (shared Judge0 noise). */
+const verified = readFileSync(new URL('../../supabase/migrations/0008_no_tle_penalty.sql', import.meta.url), 'utf8');
 
 const quotedList = (text: string): string[] => [...text.matchAll(/'([^']+)'/g)].map((m) => m[1]);
 

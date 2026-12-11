@@ -3,7 +3,6 @@
 import { getProblem } from '../src/judge/data/problems';
 import { decodeJudge0Result, toBase64 } from '../src/judge/engine/proxyRules';
 import { checkSubmitRequest, judgeOnServer, languageIdFor, type Judge0Job } from '../src/judge/engine/serverJudge';
-import { HIDDEN_TESTS } from './_data/hiddenTests';
 import { serviceHeaders } from './_lib/supabaseHeaders';
 
 export const config = { runtime: 'edge', regions: ['fra1'] };
@@ -25,6 +24,34 @@ interface Env {
   judgeKey: string;
   judgeHost: string;
   languageIds: Partial<Record<string, number>>;
+}
+
+interface HiddenTest {
+  input: string;
+  output: string;
+}
+
+let cachedHidden: Record<string, readonly HiddenTest[]> | null = null;
+let cacheTime = 0;
+const HIDDEN_CACHE_MS = 5 * 60 * 1000;
+
+async function loadHiddenTests(env: Env): Promise<Record<string, readonly HiddenTest[]>> {
+  const now = Date.now();
+  if (cachedHidden && now - cacheTime < HIDDEN_CACHE_MS) return cachedHidden;
+
+  const res = await fetch(`${env.supabaseUrl}/rest/v1/hidden_tests?select=problem_id,tests`, {
+    headers: serviceHeaders(env.serviceKey),
+  });
+  if (!res.ok) throw new Error('Could not load hidden tests');
+
+  const rows = (await res.json()) as { problem_id: string; tests: HiddenTest[] }[];
+  const map: Record<string, HiddenTest[]> = {};
+  for (const row of rows) {
+    if (Array.isArray(row.tests)) map[row.problem_id] = row.tests;
+  }
+  cachedHidden = map;
+  cacheTime = now;
+  return map;
 }
 
 function readEnv(): Env | null {
@@ -146,7 +173,15 @@ async function drainQueue(env: Env, maxJobs = 10): Promise<void> {
       continue;
     }
 
-    const tests = [...problem.tests, ...(HIDDEN_TESTS[problem.id] ?? [])];
+    const hidden = await loadHiddenTests(env);
+    const tests = [...problem.tests, ...(hidden[problem.id] ?? [])];
+    // Heartbeat so a long Judge0 batch does not expire the lease.
+    await fetch(`${env.supabaseUrl}/rest/v1/rpc/heartbeat_lease`, {
+      method: 'POST',
+      headers: { ...serviceHeaders(env.serviceKey), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_id: job.id }),
+    }).catch(() => {});
+
     const result = await judgeOnServer({
       problem,
       tests,
@@ -185,19 +220,23 @@ export default async function handler(request: Request): Promise<Response> {
 
   // GET /api/submit?id=<uuid> -> poll live status (queued | sending | checking | judged | failed)
   if (request.method === 'GET') {
+    const userId = await userIdFor(env, request).catch(() => null);
+    if (!userId) return fail(401, 'not_signed_in', 'Log in to check submission status.');
+
     const id = new URL(request.url).searchParams.get('id')?.trim();
     if (!id) return fail(400, 'bad_request', 'Missing submission id.');
     // Nudge the queue in case a previous worker timed out before draining the next item.
     await drainQueue(env, 1).catch(() => { });
 
     const res = await fetch(
-      `${env.supabaseUrl}/rest/v1/attempts?id=eq.${encodeURIComponent(id)}&select=id,status,verdict,passed,total,max_time_ms,message,created_at,queue_seq`,
+      `${env.supabaseUrl}/rest/v1/attempts?id=eq.${encodeURIComponent(id)}&select=id,user_id,status,verdict,passed,total,max_time_ms,message,created_at,queue_seq`,
       { headers: serviceHeaders(env.serviceKey) }
     );
     if (!res.ok) return fail(502, 'server_error', 'Could not read submission status.');
     const rows = (await res.json()) as Record<string, unknown>[];
     const row = rows[0];
     if (!row) return fail(404, 'not_found', 'Submission not found.');
+    if (row.user_id !== userId) return fail(403, 'forbidden', 'That submission belongs to someone else.');
 
     const queuePosition =
       row.status === 'queued' || row.status === 'sending' || row.status === 'checking'
@@ -242,7 +281,8 @@ export default async function handler(request: Request): Promise<Response> {
   if (!languageId) return fail(422, 'unsupported_language', 'That language cannot be rated.');
 
   const createdAt = new Date();
-  const totalTests = problem.tests.length + (HIDDEN_TESTS[problem.id]?.length ?? 0);
+  const hidden = await loadHiddenTests(env);
+  const totalTests = problem.tests.length + (hidden[problem.id]?.length ?? 0);
 
   // The database function atomically checks limits and inserts at the tail of the sequence.
   const enqueued = await fetch(`${env.supabaseUrl}/rest/v1/rpc/enqueue_attempt`, {

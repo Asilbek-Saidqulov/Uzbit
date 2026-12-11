@@ -8,6 +8,7 @@ import { SplitReveal } from '@/ui/SplitReveal';
 import { EASE_EXIT, EASE_PROOF, TRANSITION_LAYOUT, viewVariants } from '@/ui/motion';
 import { cancelRun, NATIVE_RUNNER_CONFIGURED, runProgram } from '../engine/runner';
 import { judgeCode, runCustom } from '../engine/judge';
+import { effectiveTimeLimitMs } from '../engine/serverJudge';
 import { loadPanelHeight, savePanelHeight, type Attempt } from '../storage';
 import type { Diagnostic, Difficulty, JudgeProblem, JudgeReport, Language, RawResult, StreamChunk, Verdict } from '../types';
 import { LANGUAGE_META } from '../types';
@@ -229,7 +230,7 @@ export const SolveView: React.FC<SolveViewProps> = ({
 
   const native = (language === 'cpp' || language === 'rust') && !NATIVE_RUNNER_CONFIGURED;
 
-  const timeoutNote = (raw: RawResult) => (raw.kind === 'timeout' ? `Terminated: time limit exceeded (${problem.timeLimitMs} ms)` : undefined);
+  const timeoutNote = (raw: RawResult) => (raw.kind === 'timeout' ? `Terminated: time limit exceeded (${effectiveTimeLimitMs(problem.timeLimitMs, language)} ms)` : undefined);
 
   const execute = async (action: 'run' | 'submit' | 'custom') => {
     const id = ++runId.current;
@@ -488,7 +489,7 @@ export const SolveView: React.FC<SolveViewProps> = ({
                         </span>
                         {problem.difficulty}
                       </span>
-                      <span>{problem.timeLimitMs} ms</span>
+                      <span>{effectiveTimeLimitMs(problem.timeLimitMs, language)} ms</span>
                       <span>{problem.memoryMb} MB</span>
                       {problem.tags.length > 0 && <span>{problem.tags.join(' / ')}</span>}
                     </div>

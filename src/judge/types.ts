@@ -13,6 +13,16 @@ export const LANGUAGE_META: Record<Language, { label: string; file: string; inde
  * function: the program defines `entryFunction`; the harness feeds it JSON arguments.
  */
 export type ProblemMode = 'stdio' | 'function';
+
+/**
+ * How a program's output is compared with the expected output. See src/judge/engine/compare.ts.
+ * When a problem sets none: stdio problems use `tokens`, function problems use `json`.
+ */
+export type ComparePolicy =
+  | { kind: 'tokens' }
+  | { kind: 'lines' }
+  | { kind: 'float'; absEps?: number; relEps?: number }
+  | { kind: 'json'; absEps?: number; relEps?: number };
 export type Difficulty = 'easy' | 'medium' | 'hard';
 
 export interface TestCase {
@@ -36,13 +46,15 @@ export interface JudgeProblem {
   outputSpec: string;
   hint: string;
   mode: ProblemMode;
+  /** Output comparison rule. Leave unset for the default of the problem's mode. */
+  compare?: ComparePolicy;
   entryFunction?: string;
   languages: Language[];
   starters: Partial<Record<Language, string>>;
   tests: TestCase[];
 }
 
-export type RawKind = 'ok' | 'runtime' | 'compile' | 'timeout' | 'unavailable';
+export type RawKind = 'ok' | 'runtime' | 'compile' | 'timeout' | 'memory' | 'unavailable';
 
 /** One error or warning with the place it points to. Lines and columns start at 1. */
 export interface Diagnostic {
@@ -81,6 +93,7 @@ export type Verdict =
   | 'runtime_error'
   | 'compile_error'
   | 'time_limit'
+  | 'memory_limit'
   | 'unavailable';
 
 export interface TestOutcome {

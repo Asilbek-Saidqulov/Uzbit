@@ -14,7 +14,7 @@ test('a first-try solve earns the full points for its difficulty', () => {
 
 test('each failed try before the solve costs one point', () => {
   const s = scoreProblems([at('b', 'wrong_answer', 1), at('b', 'runtime_error', 2), at('b', 'time_limit', 3), at('b', 'accepted', 4)], level);
-  assert.deepStrictEqual(s[0], { problemId: 'b', base: 25, failedTries: 3, penalty: 3, points: 22, solvedAt: 4 });
+  assert.deepStrictEqual(s[0], { problemId: 'b', base: 25, failedTries: 2, penalty: 2, points: 23, solvedAt: 4 });
 });
 
 test('the penalty never takes more than 30% of the problem', () => {

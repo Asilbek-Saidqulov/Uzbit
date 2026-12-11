@@ -9,14 +9,14 @@ test('outputs match ignoring trailing spaces and line endings', () => {
   assert.equal(outputsMatch('5\r\n', '5'), true);
 });
 
-test('numbers are compared by value', () => {
-  assert.equal(outputsMatch('2.0000001', '2'), true);
-  assert.equal(outputsMatch('2.5', '2'), false);
+test('numbers are compared by value only where the policy allows it', () => {
+  assert.equal(outputsMatch('2.0000001', '2', { kind: 'float' }), true);
+  assert.equal(outputsMatch('2.5', '2', { kind: 'float' }), false);
 });
 
 test('JSON results compare structurally', () => {
-  assert.equal(outputsMatch('[1, 2]', '[1,2]'), true);
-  assert.equal(outputsMatch('[1, 3]', '[1,2]'), false);
+  assert.equal(outputsMatch('[1, 2]', '[1,2]', { kind: 'json' }), true);
+  assert.equal(outputsMatch('[1, 3]', '[1,2]', { kind: 'json' }), false);
 });
 
 test('a missing value is wrong', () => {

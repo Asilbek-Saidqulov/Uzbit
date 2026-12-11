@@ -48,7 +48,7 @@ const STDIO_PROBLEMS: JudgeProblem[] = [
   }),
   stdio({
     id: 'reverse-str', code: 'STR01', title: 'Reverse a String', difficulty: 'easy', tags: ['strings'],
-    timeLimitMs: 1000, memoryMb: 16,
+    timeLimitMs: 1000, memoryMb: 16, compare: { kind: 'lines' },
     statement: 'Given a string s, print the characters of s in reverse order.',
     inputSpec: 'One line containing the string s (1 ≤ |s| ≤ 10^5). The string may contain spaces.',
     outputSpec: 'Print the reversed string on one line.',

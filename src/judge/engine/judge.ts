@@ -1,5 +1,5 @@
 import { buildProgram } from './harness';
-import { outputsMatch } from './compare';
+import { outputsMatch, defaultPolicy } from './compare';
 import type { JudgeProblem, JudgeReport, Language, RawResult, TestOutcome, Verdict } from '../types';
 
 export type Runner = (req: {
@@ -110,7 +110,7 @@ export async function judgeCode({ problem, code, language, mode, runner, onRun }
       return { ...finish('runtime_error', `Runtime error ${where}: ${raw.error ?? 'unknown error'}`, outcomes, tests.length), diagnostics: raw.diagnostics };
     }
 
-    const passed = outputsMatch(actual.stdout, test.output);
+    const passed = outputsMatch(actual.stdout, test.output, problem.compare ?? defaultPolicy(problem.mode));
     outcomes.push({
       index: i + 1,
       input: hidden ? '' : test.input,

@@ -5,7 +5,7 @@
  * The server (api/submit.ts) is the only place a rated verdict is produced. It runs the learner's program on Judge0
  * against the example tests plus the hidden tests, which never reach the browser.
  */
-import { outputsMatch } from './compare';
+import { outputsMatch, defaultPolicy } from './compare';
 import { buildProgram } from './harness';
 import { mapJudge0 } from './judge0';
 import type { JudgeProblem, Language, TestCase, Verdict } from '../types';
@@ -34,8 +34,27 @@ export function languageIdFor(language: Language, overrides: Partial<Record<stri
   return overrides[language] ?? DEFAULT_LANGUAGE_IDS[language];
 }
 
-/** The CPU time Judge0 may give one run, in seconds: twice the problem's limit, at least 2 and at most 10. */
-export const cpuSecondsFor = (timeLimitMs: number): number => Math.min(10, Math.max(2, (timeLimitMs / 1000) * 2));
+/** Per-language time multipliers applied to the declared timeLimitMs.
+ * Shared Judge0 is slower for interpreted languages; these keep the declared limit meaningful.
+ * C++/Rust ×1, JS ×2, Python ×3. TypeScript is browser-only for now. */
+export const LANGUAGE_TIME_MULTIPLIER: Readonly<Record<Exclude<Language, 'typescript'>, number>> = {
+  cpp: 1,
+  rust: 1,
+  javascript: 2,
+  python: 3,
+};
+
+/** Effective time limit for a language, in ms. */
+export function effectiveTimeLimitMs(timeLimitMs: number, language: Language): number {
+  const mult = language === 'typescript' ? 2 : LANGUAGE_TIME_MULTIPLIER[language as keyof typeof LANGUAGE_TIME_MULTIPLIER] ?? 1;
+  return Math.round(timeLimitMs * mult);
+}
+
+/** CPU time (seconds) Judge0 may give one run: a little headroom over the effective limit, clamped. */
+export const cpuSecondsFor = (timeLimitMs: number, language: Language = 'cpp'): number => {
+  const effective = effectiveTimeLimitMs(timeLimitMs, language);
+  return Math.min(15, Math.max(2, (effective / 1000) * 1.5));
+};
 
 /**
  * The browser runs JavaScript with print(), input() and readAll() provided for you. Node has none of them,
@@ -81,6 +100,8 @@ export interface Judge0Job {
   language_id: number;
   stdin: string;
   cpu_time_limit: number;
+  wall_time_limit?: number;
+  memory_limit?: number;
 }
 
 /** Runs the jobs and returns one Judge0-shaped result per job, in order. Null if the judge could not be reached. */
@@ -116,8 +137,18 @@ export async function judgeOnServer(options: {
   if (total > MAX_TESTS) return unavailable(`This problem has more than ${MAX_TESTS} tests.`);
 
   const program = programFor(problem, code, language);
-  const cpu = cpuSecondsFor(problem.timeLimitMs);
-  const jobs: Judge0Job[] = tests.map((t) => ({ source_code: program, language_id: languageId, stdin: t.input, cpu_time_limit: cpu }));
+  const effectiveMs = effectiveTimeLimitMs(problem.timeLimitMs, language);
+  const cpu = cpuSecondsFor(problem.timeLimitMs, language);
+  const wall = Math.min(30, cpu + 2); // wall-time headroom
+  const memoryKb = (problem.memoryMb ?? 64) * 1024;
+  const jobs: Judge0Job[] = tests.map((t) => ({
+    source_code: program,
+    language_id: languageId,
+    stdin: t.input,
+    cpu_time_limit: cpu,
+    wall_time_limit: wall,
+    memory_limit: memoryKb,
+  }));
 
   let results: unknown[] | null;
   try {
@@ -137,12 +168,15 @@ export async function judgeOnServer(options: {
 
     if (raw.kind === 'unavailable') return unavailable(raw.error || 'The judge service failed. Try again in a moment.');
     if (raw.kind === 'compile') return done('compile_error', firstLines(raw.error) || 'Compilation failed.');
-    if (raw.kind === 'timeout') return done('time_limit', `Time limit exceeded on test ${position} (limit ${problem.timeLimitMs} ms).`);
+    if (raw.kind === 'timeout' || (raw.kind === 'ok' && raw.timeMs > effectiveMs)) {
+      return done('time_limit', `Time limit exceeded on test ${position} (limit ${effectiveMs} ms for ${language}).`);
+    }
+    if (raw.kind === 'memory') return done('memory_limit', `Memory limit exceeded on test ${position} (limit ${problem.memoryMb ?? 64} MB).`);
     if (raw.kind === 'runtime') {
       // The error text of a hidden test can quote its input, so only an example's is shown.
       return done('runtime_error', hidden ? `Runtime error on test ${position}.` : `Runtime error on test ${position}: ${raw.error ?? 'unknown error'}`);
     }
-    if (!outputsMatch(raw.stdout, tests[i].output)) return done('wrong_answer', `Wrong answer on test ${position} of ${total}.`);
+    if (!outputsMatch(raw.stdout, tests[i].output, problem.compare ?? defaultPolicy(problem.mode))) return done('wrong_answer', `Wrong answer on test ${position} of ${total}.`);
   }
   return { verdict: 'accepted', message: 'All tests passed.', passed: total, total, maxTimeMs };
 }

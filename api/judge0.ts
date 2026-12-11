@@ -40,6 +40,17 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 export default async function handler(req: Request): Promise<Response> {
   if (req.method !== 'POST') return json(405, { error: 'Use POST.' });
 
+  // Require a signed-in user (same check as /api/submit).
+  const supabaseUrl = (process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL ?? '').trim().replace(/\/+$/, '');
+  const anonKey = (process.env.SUPABASE_ANON_KEY ?? process.env.VITE_SUPABASE_ANON_KEY ?? '').trim();
+  const header = req.headers.get('authorization') ?? '';
+  const token = /^Bearer\s+(.+)$/i.exec(header)?.[1];
+  if (!token || !supabaseUrl || !anonKey) return json(401, { error: 'Log in to use the judge.' });
+  const userRes = await fetch(`${supabaseUrl}/auth/v1/user`, {
+    headers: { apikey: anonKey, Authorization: `Bearer ${token}` },
+  });
+  if (!userRes.ok) return json(401, { error: 'Log in to use the judge.' });
+
   const key = process.env.JUDGE0_RAPIDAPI_KEY?.trim();
   const host = process.env.JUDGE0_RAPIDAPI_HOST?.trim().replace(/^https?:\/\//, '').replace(/\/+$/, '');
   if (!key || !host) return json(500, { error: 'The judge service is not configured on the server.' });

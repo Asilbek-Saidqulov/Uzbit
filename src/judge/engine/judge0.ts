@@ -30,6 +30,11 @@ export function mapJudge0(body: any, language?: Language): RawResult {
     };
   }
   if (statusId === 5) return { kind: 'timeout', stdout, stream: withStdout(''), exitCode: 124, timeMs };
+  // Memory Limit Exceeded is sometimes reported as a distinct status or via description.
+  const desc = (body?.status?.description ?? '').toLowerCase();
+  if (desc.includes('memory limit') || statusId === 12 && desc.includes('memory')) {
+    return { kind: 'memory', stdout, stream: withStdout(''), exitCode: 137, timeMs, error: 'Memory limit exceeded' };
+  }
   if (statusId === 3 || statusId === 4) return { kind: 'ok', stdout, stream: withStdout(''), exitCode: 0, timeMs };
   if (statusId >= 7 && statusId <= 12) {
     const description: string = body?.status?.description || 'Runtime error';
