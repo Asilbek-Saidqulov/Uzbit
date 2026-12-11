@@ -14,3 +14,4 @@ public/judge-runtimes.json
 
 test-results/
 playwright-report/
+api/_data/hiddenTests.ts
