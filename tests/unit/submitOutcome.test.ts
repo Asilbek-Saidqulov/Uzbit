@@ -54,3 +54,11 @@ test('an answer that cannot be read is a failure, never a verdict', () => {
 test('an HTML page where the endpoint should be means rated submissions are not set up', () => {
   assert.deepEqual(outcomeFromResponse(200, null, input), { status: 'practice', reason: 'not_configured' });
 });
+
+test('every verdict the server can return is readable by the client', () => {
+  // The server's verdicts (see Verdict in src/judge/types.ts), except "unavailable", which is never saved or shown as a result.
+  for (const verdict of ['accepted', 'wrong_answer', 'runtime_error', 'compile_error', 'time_limit', 'memory_limit']) {
+    const r = outcomeFromResponse(200, { ...good, verdict }, input);
+    assert.equal(r.status, 'judged', `${verdict} was rejected as unreadable`);
+  }
+});

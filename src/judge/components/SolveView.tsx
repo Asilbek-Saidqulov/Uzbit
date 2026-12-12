@@ -49,6 +49,7 @@ export const VERDICT_LABEL: Record<Verdict, string> = {
   runtime_error: 'Runtime Error',
   compile_error: 'Compilation Error',
   time_limit: 'Time Limit Exceeded',
+  memory_limit: 'Memory Limit Exceeded',
   unavailable: 'Not available',
 };
 

@@ -18,7 +18,7 @@ export type SubmitOutcome =
   | { status: 'practice'; reason: 'signed_out' | 'not_configured' }
   | { status: 'failed'; message: string };
 
-const VERDICTS: readonly string[] = ['accepted', 'wrong_answer', 'runtime_error', 'time_limit', 'compile_error'];
+const VERDICTS: readonly string[] = ['accepted', 'wrong_answer', 'runtime_error', 'time_limit', 'memory_limit', 'compile_error'];
 
 /** Turns the server's answer into an outcome. Kept apart from the network call so it can be tested. */
 export function outcomeFromResponse(httpStatus: number, body: unknown, input: SubmitInput): SubmitOutcome {

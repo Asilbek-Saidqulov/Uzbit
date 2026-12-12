@@ -8,6 +8,8 @@ import { RESERVED_USERNAMES, USERNAME_COOLDOWN_DAYS, USERNAME_MAX, USERNAME_MIN 
 /* The database works out public rating and XP, the browser works out your own. These tests keep the two rulebooks identical. */
 
 const sql = readFileSync(new URL('../../supabase/migrations/0003_usernames_and_scores.sql', import.meta.url), 'utf8');
+/** 0004 holds the access rules for attempts (RLS, verified column). */
+const access = readFileSync(new URL('../../supabase/migrations/0004_verified_attempts.sql', import.meta.url), 'utf8');
 /** 0008 redefines recompute_stats to stop penalising time_limit (shared Judge0 noise). */
 const verified = readFileSync(new URL('../../supabase/migrations/0008_no_tle_penalty.sql', import.meta.url), 'utf8');
 
@@ -67,8 +69,8 @@ test('rating counts verified attempts only, in both places the function reads at
 });
 
 test('the browser can no longer write or delete attempts', () => {
-  assert.ok(verified.includes('drop policy if exists "attempts: insert own" on public.attempts'));
-  assert.ok(verified.includes('drop policy if exists "attempts: delete own" on public.attempts'));
-  assert.ok(verified.includes('revoke insert, update, delete on public.attempts from anon, authenticated'));
-  assert.ok(verified.includes('add column if not exists verified boolean not null default false'));
+  assert.ok(access.includes('drop policy if exists "attempts: insert own" on public.attempts'));
+  assert.ok(access.includes('drop policy if exists "attempts: delete own" on public.attempts'));
+  assert.ok(access.includes('revoke insert, update, delete on public.attempts from anon, authenticated'));
+  assert.ok(access.includes('add column if not exists verified boolean not null default false'));
 });

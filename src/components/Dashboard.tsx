@@ -25,6 +25,7 @@ const VERDICT_TEXT: Record<Verdict, string> = {
   runtime_error: 'Runtime error',
   compile_error: 'Compile error',
   time_limit: 'Time limit',
+  memory_limit: 'Memory limit',
   unavailable: 'Runner unavailable',
 };
 
