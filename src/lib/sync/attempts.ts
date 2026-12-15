@@ -82,7 +82,8 @@ export async function fetchAttempts(userId: string): Promise<Attempt[] | null> {
 
 export interface FeedSubmission {
   id: string;
-  userId: string;
+  /** True for the signed-in person's own rows. The feed does not say who owns anyone else's. */
+  isMine: boolean;
   username: string;
   problemId: string;
   language: Attempt['language'];
@@ -106,7 +107,7 @@ export async function fetchSubmissionFeed(): Promise<FeedSubmission[] | null> {
   if (error || !data) return null;
   return (data as Record<string, unknown>[]).map((r) => ({
     id: String(r.id),
-    userId: String(r.user_id),
+    isMine: r.is_mine === true,
     username: String(r.username ?? 'anonymous'),
     problemId: String(r.problem_id),
     language: r.language as Attempt['language'],

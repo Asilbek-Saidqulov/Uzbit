@@ -1,0 +1,95 @@
+import { processJob, type JobDeps, type JobOutcome } from './processJob';
+import type { ClaimedJob } from './queue';
+
+export interface WorkerOptions {
+  /** How many submissions this process judges at the same time. */
+  concurrency: number;
+  /** The most one person may have running across all workers. */
+  perUser: number;
+  /** Idle polling starts here and doubles up to idleMaxMs while the queue is empty. */
+  idleMinMs: number;
+  idleMaxMs: number;
+}
+
+export interface WorkerHandle {
+  /** Stops taking new work, waits up to graceMs for running jobs, then hands any still running back to the queue. */
+  stop(graceMs: number): Promise<{ released: number }>;
+  inFlight(): number;
+  counts(): Record<JobOutcome | 'claimed', number>;
+}
+
+export function startWorker(deps: JobDeps, options: WorkerOptions): WorkerHandle {
+  const { store, worker, log } = deps;
+  let stopping = false;
+  const sleepers = new Set<() => void>();
+  const running = new Map<string, ClaimedJob>();
+  const counts = { claimed: 0, judged: 0, failed: 0, lost: 0, unsaved: 0 };
+
+  /** Sleeps, but ends early (and frees its timer) when the worker is stopped. */
+  const idle = (ms: number) =>
+    new Promise<void>((resolve) => {
+      if (stopping) return resolve();
+      const done = () => { clearTimeout(timer); sleepers.delete(done); resolve(); };
+      const timer = setTimeout(done, ms);
+      sleepers.add(done);
+    });
+
+  async function slot(n: number): Promise<void> {
+    let wait = options.idleMinMs;
+    while (!stopping) {
+      let job: ClaimedJob | null = null;
+      try {
+        job = await store.claim(worker, options.perUser);
+      } catch (e) {
+        log('warn', 'claim_error', { slot: n, error: String(e) });
+        await idle(Math.min(wait * 2, options.idleMaxMs));
+        wait = Math.min(wait * 2, options.idleMaxMs);
+        continue;
+      }
+      if (stopping) {
+        // Stop was requested while the claim was in flight. A job we just got goes straight back, untouched.
+        if (job) await store.release(job.id, worker).catch((e) => log('warn', 'release_failed', { job: job!.id, error: String(e) }));
+        break;
+      }
+      if (!job) {
+        await idle(wait);
+        wait = Math.min(wait * 2, options.idleMaxMs);
+        continue;
+      }
+      wait = options.idleMinMs;
+      counts.claimed++;
+      running.set(job.id, job);
+      log('info', 'job_claimed', { slot: n, job: job.id, problem: job.problem_id, language: job.language });
+      try {
+        counts[await processJob(deps, job)]++;
+      } finally {
+        running.delete(job.id);
+      }
+    }
+  }
+
+  const slots = Array.from({ length: Math.max(1, options.concurrency) }, (_, i) => slot(i));
+  log('info', 'worker_started', { worker, concurrency: options.concurrency, perUser: options.perUser });
+
+  return {
+    inFlight: () => running.size,
+    counts: () => ({ ...counts }),
+    async stop(graceMs) {
+      stopping = true;
+      for (const wakeUp of [...sleepers]) wakeUp();
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      await Promise.race([Promise.all(slots), new Promise<void>((r) => { timer = setTimeout(r, graceMs); })]);
+      clearTimeout(timer);
+      let released = 0;
+      for (const job of running.values()) {
+        try {
+          if (await store.release(job.id, worker)) released++;
+        } catch (e) {
+          log('warn', 'release_failed', { job: job.id, error: String(e) });
+        }
+      }
+      log('info', 'worker_stopped', { released, ...counts });
+      return { released };
+    },
+  };
+}

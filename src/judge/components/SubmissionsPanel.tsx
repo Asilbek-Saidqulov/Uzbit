@@ -64,11 +64,14 @@ export const SubmissionsPanel: React.FC<SubmissionsPanelProps> = ({
             }
         };
         void load();
-        // Auto-refresh every 2s so queued/sending/checking statuses update live.
-        const timer = window.setInterval(load, 2000);
+        // Refresh while the tab is visible (every 5s), and as soon as it becomes visible again. A hidden tab asks for nothing.
+        const timer = window.setInterval(() => { if (document.visibilityState === 'visible') void load(); }, 5000);
+        const onVisible = () => { if (document.visibilityState === 'visible') void load(); };
+        document.addEventListener('visibilitychange', onVisible);
         return () => {
             active = false;
             window.clearInterval(timer);
+            document.removeEventListener('visibilitychange', onVisible);
         };
     }, []);
 
@@ -79,7 +82,7 @@ export const SubmissionsPanel: React.FC<SubmissionsPanelProps> = ({
             return feed.map((f) => ({
                 id: f.id,
                 who: f.username,
-                isMine: user?.id === f.userId,
+                isMine: f.isMine,
                 problemId: f.problemId,
                 language: f.language,
                 status: f.status,
@@ -94,7 +97,7 @@ export const SubmissionsPanel: React.FC<SubmissionsPanelProps> = ({
         }
 
         // Merge local attempts with live feed status for the signed-in user
-        const feedMine = new Map((feed ?? []).filter((f) => user && f.userId === user.id).map((f) => [f.id, f]));
+        const feedMine = new Map((feed ?? []).filter((f) => f.isMine).map((f) => [f.id, f]));
         const ids = new Set<string>([...attempts.map((a) => a.id), ...feedMine.keys()]);
         return [...ids]
             .map((id) => {

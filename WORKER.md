@@ -1,0 +1,82 @@
+# The judge worker
+
+Judging no longer happens inside web requests. `api/submit.ts` only accepts a submission and puts it in the queue;
+the **worker** (`server/main.ts`) takes jobs off the queue, runs them on Judge0, and saves the verdict.
+
+```
+browser ──POST /api/submit──▶ queue (attempts table) ◀── worker(s) ──▶ Judge0
+        ◀──GET status poll───        ▲                       │
+                                     └─────── verdict ◀──────┘
+```
+
+You can run as many workers as you like. The database hands each job to exactly one of them.
+
+## Rolling it out (order matters)
+
+The new `api/submit.ts` does not judge, so **a worker must be running before it goes live**. Otherwise submissions wait forever.
+
+1. **Migrations.** In the Supabase SQL editor run, in order, `0010_rating_on_judged.sql`, `0011_parallel_claim.sql`, `0012_worker_fencing.sql`,
+   `0013_realtime_attempts.sql` and `0014_feed_is_mine.sql`. They are safe to run while the old API is live.
+   (0010 also repairs ratings that stopped updating since 0006. 0013 lets browsers receive their own submission's updates;
+   0014 lets the Submissions panel tell which rows are yours without exposing anyone's user id.)
+2. **Start one worker** (see below) and check its log shows `worker_started` and no `claim_error`.
+3. **Deploy the API** (the new `api/submit.ts`). Submit a problem and watch the log show `job_claimed` then `job_done`.
+4. The old API's judging code is gone, so rolling back the API means rolling back to a version that judges itself; stop the worker first.
+
+## Running a worker
+
+```
+SUPABASE_URL=https://xxxx.supabase.co \
+SUPABASE_SERVICE_ROLE_KEY=sb_secret_... \
+JUDGE0_URL=https://judge.example.com JUDGE0_AUTH_TOKEN=... \
+npm run worker
+```
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | required | Database access. The service key is a secret; never put it in the browser or in git. |
+| `JUDGE0_URL`, `JUDGE0_AUTH_TOKEN` | | A self-hosted Judge0 (preferred). |
+| `JUDGE0_RAPIDAPI_HOST`, `JUDGE0_RAPIDAPI_KEY` | | Use RapidAPI instead, when `JUDGE0_URL` is not set. |
+| `WORKER_CONCURRENCY` | 4 | Submissions this process judges at once. Keep it within what your Judge0 can run. |
+| `WORKER_PER_USER` | 2 | Most submissions one person may have running at once, across all workers. |
+| `WORKER_NAME` | host-pid | Shown in logs and stored on each job. |
+| `WORKER_GRACE_MS` | 20000 | On SIGTERM, how long to let running jobs finish before handing them back. |
+| `WORKER_HEARTBEAT_MS` | 30000 | How often a running job's 2 minute lease is extended. |
+| `JUDGE0_POLL_MS`, `JUDGE0_DEADLINE_MS` | 400, 20000 | How often to ask Judge0 for results, and when to give up. |
+
+Docker: `docker build -f Dockerfile.worker -t uzbit-worker .` then run it with the same variables.
+Use a process manager that restarts it (Docker `--restart unless-stopped`, systemd, Fly, Railway...).
+
+## What happens when things go wrong
+
+| Situation | Result |
+|---|---|
+| Worker killed or machine lost | Its lease (2 min) runs out; the job returns to the queue with its place kept and is retried up to 3 times, then saved as unavailable. |
+| Worker told to stop (deploy, SIGTERM) | Running jobs get `WORKER_GRACE_MS` to finish; anything still running is handed back immediately, not counted as a retry. |
+| A slow worker wakes up after its job was given to another | Its writes are refused (the database checks who holds the job). It drops its result. |
+| Judge0 unreachable | The submission is saved as *unavailable*. It never counts toward rating, and the person can resubmit. |
+| A problem has no hidden tests | Nothing is judged. The API answers 503 and the worker saves *unavailable*. A solution is never accepted on examples alone. |
+
+## How the browser follows a submission
+
+After posting, the page subscribes to Supabase Realtime for that one row (row level security means only its owner receives it),
+so a verdict shows the moment the worker saves it. A slow poll (2.5 s while queued, which also gives the queue position, 5 s
+while running) runs as a safety net, and if the channel fails to join or drops, polling speeds up to 0.9 s. Realtime
+is an optimisation: with it unavailable everything still works.
+
+## Fairness and capacity
+
+- One person can have at most `WORKER_PER_USER` jobs running. Someone with a long backlog does not delay everyone else.
+- `attempts.priority` (default 0, higher first) is there for contests; nothing sets it yet.
+- Capacity is roughly `workers x WORKER_CONCURRENCY / seconds per submission`.
+
+## Tests
+
+`npm test` needs nothing. The database tests run the real migrations on a real PostgreSQL:
+
+```
+createdb uzbit_test
+TEST_DATABASE_URL=postgres://user:pw@localhost:5432/uzbit_test npm run test:db
+```
+
+The database name must contain "test": the schema is dropped and rebuilt on every run.

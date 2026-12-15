@@ -1,0 +1,13 @@
+# The judge worker. Build from the repo root:  docker build -f Dockerfile.worker -t uzbit-worker .
+FROM node:22-slim
+WORKDIR /app
+ENV NODE_ENV=production
+COPY package.json package-lock.json ./
+# tsx (which runs the TypeScript directly) is a dev dependency, so install everything.
+RUN npm ci --include=dev && npm cache clean --force
+COPY tsconfig.json ./
+COPY src ./src
+COPY api/_lib ./api/_lib
+COPY server ./server
+USER node
+CMD ["node", "--import", "tsx", "server/main.ts"]

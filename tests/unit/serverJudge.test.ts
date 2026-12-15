@@ -94,8 +94,11 @@ test('too many tests, or none, are handled', async () => {
   const many = Array.from({ length: MAX_TESTS + 1 }, (_, i) => ({ input: String(i), output: String(i) }));
   const r = await judgeOnServer({ problem: stub, tests: many, code: 'x', language: 'python', languageId: 92, runBatch: fake([]) });
   assert.equal(r.verdict, 'unavailable');
-  const none = await judgeOnServer({ problem: stub, tests: [], code: 'x', language: 'python', languageId: 92, runBatch: fake([]) });
-  assert.equal(none.verdict, 'accepted');
+  // Nothing was checked, so nothing can be accepted: a submission is never "solved" against zero tests.
+  let ran = false;
+  const none = await judgeOnServer({ problem: stub, tests: [], code: 'x', language: 'python', languageId: 92, runBatch: async () => { ran = true; return []; } });
+  assert.equal(none.verdict, 'unavailable');
+  assert.equal(ran, false);
 });
 
 test('the jobs sent to the judge carry the program, the input and a CPU limit', async () => {

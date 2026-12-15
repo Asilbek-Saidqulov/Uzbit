@@ -15,7 +15,7 @@ Interactive math and coding platform: a math curriculum with interactive graphs,
 ## Accounts and database (Supabase)
 
 1. Create a project at supabase.com.
-2. In the SQL editor, run `supabase/migrations/0001_accounts_and_progress.sql`, then `supabase/migrations/0002_lesson_progress.sql` (lesson progress and the activity grid).
+2. In the SQL editor, run every file in `supabase/migrations/` in order (0001 to the latest). Rated submissions also need the judge worker running; see `WORKER.md`.
 3. Copy the project URL and the anon (public) key into `.env.local`:
    `VITE_SUPABASE_URL=...` and `VITE_SUPABASE_ANON_KEY=...`
 4. Rebuild. The header shows "Log in" and "Sign up", which open their own pages (`/login`, `/signup`). Submissions and lesson progress are saved to the account.

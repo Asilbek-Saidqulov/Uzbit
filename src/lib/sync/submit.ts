@@ -2,6 +2,7 @@ import { supabase } from '@/lib/supabase';
 import type { Attempt, SubmissionStatus } from '@/judge/storage';
 import type { Verdict } from '@/judge/types';
 import { type SubmitInput, type SubmitOutcome } from '../submitOutcome';
+import { trackSubmission, type RealtimeState, type TrackedSubmission } from './trackSubmission';
 
 export type { SubmitInput, SubmitOutcome } from '../submitOutcome';
 
@@ -11,8 +12,36 @@ export interface QueueProgress {
   queuePosition: number;
 }
 
-const POLL_MS = 900;
-const MAX_POLL_MS = 60_000;
+// While the realtime channel works, polling is only a safety net (and the source of the queue position).
+const FAST_POLL_MS = 900;
+const QUEUED_POLL_MS = 2_500;
+const RUNNING_POLL_MS = 5_000;
+const MAX_WAIT_MS = 120_000;
+
+/** Rows pushed by Supabase Realtime use database column names. */
+function fromRow(row: Record<string, unknown>): Partial<TrackedSubmission> {
+  const out: Partial<TrackedSubmission> = {};
+  if (typeof row.status === 'string') out.status = row.status as TrackedSubmission['status'];
+  if (typeof row.verdict === 'string') out.verdict = row.verdict as Verdict;
+  if (typeof row.passed === 'number') out.passed = row.passed;
+  if (typeof row.total === 'number') out.total = row.total;
+  if (typeof row.max_time_ms === 'number') out.maxTimeMs = row.max_time_ms;
+  if (typeof row.message === 'string') out.message = row.message;
+  return out;
+}
+
+/** Subscribes to changes of one of your own submissions. Row level security limits what can arrive. */
+function subscribeToAttempt(id: string, onRow: (row: Partial<TrackedSubmission>) => void, onState: (s: RealtimeState) => void): () => void {
+  if (!supabase) return () => {};
+  const client = supabase;
+  const channel = client
+    .channel(`attempt-${id}`)
+    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'attempts', filter: `id=eq.${id}` }, (payload) =>
+      onRow(fromRow(payload.new as Record<string, unknown>))
+    )
+    .subscribe((status) => onState(status === 'SUBSCRIBED' ? 'subscribed' : 'failed'));
+  return () => { void client.removeChannel(channel); };
+}
 
 export async function submitForRating(
   input: SubmitInput,
@@ -49,32 +78,19 @@ export async function submitForRating(
     return { status: 'failed', message: msg };
   }
 
-  let sub = body.submission as {
-    id: string;
-    status: SubmissionStatus;
-    verdict: Verdict;
-    passed: number;
-    total: number;
-    maxTimeMs: number;
-    message: string;
-    at: number;
-    queuePosition: number;
-  };
-
-  const deadline = Date.now() + MAX_POLL_MS;
-  while ((sub.status === 'queued' || sub.status === 'sending' || sub.status === 'checking') && Date.now() < deadline) {
-    onProgress?.({ id: sub.id, status: sub.status, queuePosition: sub.queuePosition ?? 1 });
-    await new Promise((r) => setTimeout(r, POLL_MS));
-
-    const pollRes = await fetch(`/api/submit?id=${encodeURIComponent(sub.id)}`, {
-      headers: { Authorization: `Bearer ${token}` },
-    }).catch(() => null);
-    if (!pollRes || !pollRes.ok) continue;
-    const pollBody = await pollRes.json().catch(() => null);
-    if (pollBody?.ok && pollBody?.submission) {
-      sub = pollBody.submission;
+  const sub = await trackSubmission(
+    body.submission as TrackedSubmission,
+    { maxMs: MAX_WAIT_MS, fastPollMs: FAST_POLL_MS, queuedPollMs: QUEUED_POLL_MS, runningPollMs: RUNNING_POLL_MS, onProgress },
+    {
+      subscribe: supabase ? subscribeToAttempt : undefined,
+      fetchStatus: async (id) => {
+        const res = await fetch(`/api/submit?id=${encodeURIComponent(id)}`, { headers: { Authorization: `Bearer ${token}` } }).catch(() => null);
+        if (!res || !res.ok) return null;
+        const pollBody = await res.json().catch(() => null);
+        return pollBody?.ok && pollBody?.submission ? (pollBody.submission as TrackedSubmission) : null;
+      },
     }
-  }
+  );
 
   if (sub.status === 'failed' || sub.verdict === 'unavailable') {
     return { status: 'failed', message: sub.message || 'Judge service unavailable. Try again.' };

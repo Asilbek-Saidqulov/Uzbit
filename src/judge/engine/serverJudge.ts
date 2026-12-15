@@ -133,7 +133,8 @@ export async function judgeOnServer(options: {
   const total = tests.length;
   const unavailable = (message: string): ServerResult => ({ verdict: 'unavailable', message, passed: 0, total, maxTimeMs: 0 });
 
-  if (total === 0) return { verdict: 'accepted', message: 'No tests to run.', passed: 0, total: 0, maxTimeMs: 0 };
+  // Never accept a submission that was not checked against anything.
+  if (total === 0) return unavailable('This problem has no tests to judge against.');
   if (total > MAX_TESTS) return unavailable(`This problem has more than ${MAX_TESTS} tests.`);
 
   const program = programFor(problem, code, language);

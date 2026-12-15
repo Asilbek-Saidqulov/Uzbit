@@ -12,7 +12,9 @@
     "test": "tsx --test \"src/**/*.test.ts\" \"tests/unit/*.test.ts\"",
     "test:e2e": "playwright test",
     "test:all": "npm test && npm run test:e2e",
-    "test:live": "playwright test -c playwright.live.config.ts"
+    "test:live": "playwright test -c playwright.live.config.ts",
+    "test:db": "tsx --test \"tests/db/*.test.ts\"",
+    "worker": "tsx --env-file-if-exists=.env.local --env-file-if-exists=.env server/main.ts"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",
@@ -51,11 +53,13 @@
   "devDependencies": {
     "@playwright/test": "^1.65.0",
     "@types/node": "^22.14.0",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "autoprefixer": "^10.4.21",
     "axe-core": "^4.14.0",
     "esbuild": "^0.27.0",
+    "pg": "^8.23.1",
     "pyodide": "^0.26.4",
     "tailwindcss": "^4.3.3",
     "tsx": "^4.23.15",
