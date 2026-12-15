@@ -15,6 +15,13 @@ import { consoleLogger as log } from './log';
 import { restQueueStore } from './queue';
 import { createRest } from './supabaseRest';
 import { startWorker } from './worker';
+import http from 'node:http';
+
+const port = Number(process.env.PORT) || 3000;
+http.createServer((_req, res) => {
+  res.writeHead(200, { 'Content-Type': 'text/plain' });
+  res.end('ok');
+}).listen(port, '0.0.0.0');
 
 const env = process.env;
 const supabase = supabaseFromEnv(env);
