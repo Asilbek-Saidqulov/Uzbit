@@ -57,18 +57,21 @@ export const TRANSITION_INOUT: Transition = {
  * lift keeps decelerating for 0.72s, so the page is readable almost at once but still lands with weight.
  */
 export const pageVariants: Variants = {
-  initial: { opacity: 0, y: 18 },
+  initial: { opacity: 0, y: 20, scale: 0.994 },
   enter: {
     opacity: 1,
     y: 0,
+    scale: 1,
     transition: {
-      opacity: { duration: 0.32, ease: EASE_PROOF },
+      opacity: { duration: 0.36, ease: EASE_PROOF },
       y: { duration: 0.72, ease: EASE_PROOF },
+      scale: { duration: 0.72, ease: EASE_PROOF },
     },
   },
   exit: {
     opacity: 0,
-    transition: { duration: 0.14, ease: EASE_EXIT },
+    y: -8,
+    transition: { duration: 0.16, ease: EASE_EXIT },
   },
 };
 

@@ -17,6 +17,8 @@ import { Scramble } from './ui/Scramble.tsx';
 import { PageCursor } from './ui/PageCursor.tsx';
 import DraftingField from './ui/DraftingField.tsx';
 import { SmoothScroll, scrollToTop } from './ui/SmoothScroll.tsx';
+import { RouteCurtain } from './ui/RouteCurtain.tsx';
+import { ScrollStage } from './ui/ScrollStage.tsx';
 import { TRANSITION_LAYOUT, pageVariants } from './ui/motion.ts';
 
 import { getLesson, getTrack, nextIncompleteLesson } from './data/mathLessons.ts';
@@ -141,14 +143,22 @@ export default function App() {
   );
 
   const mainRef = useRef<HTMLElement>(null);
+  const progressCircleRef = useRef<SVGCircleElement>(null);
 
   // Scroll state
   const { scrollY, scrollYProgress } = useScroll();
   const [scrolled, setScrolled] = useState(false);
 
   useMotionValueEvent(scrollY, 'change', (latest) => {
-    const next = latest > 16;
+    const next = latest > 24;
     if (next !== scrolled) setScrolled(next);
+  });
+
+  useMotionValueEvent(scrollYProgress, 'change', (p) => {
+    const circle = progressCircleRef.current;
+    if (!circle) return;
+    const circumference = 2 * Math.PI * 9;
+    circle.style.strokeDashoffset = String(circumference * (1 - Math.min(1, Math.max(0, p))));
   });
 
   // When the old page has finished leaving,
@@ -264,6 +274,9 @@ export default function App() {
         {/* Custom cursor */}
         <PageCursor />
 
+        {/* Architectural route transition curtain */}
+        <RouteCurtain pageKey={pageKey} activeTab={activeTab} />
+
         {/* Accessibility */}
         <a
           href="#main"
@@ -282,43 +295,64 @@ export default function App() {
         </a>
 
         {/* ============================================================
-            Masthead
+            Masthead (morphs into a centered floating dock with scroll ring)
             ============================================================ */}
         <header
           className={`
-            sticky top-0 z-50 h-14 border-b
-            bg-canvas
-            transition-colors duration-500 ease-(--ease)
-            ${scrolled ? 'border-ink/25' : 'border-line'}
+            sticky top-0 z-50
+            transition-all duration-500 ease-(--ease)
+            ${activeTab === 'overview' ? 'tone-night -mb-14' : ''}
+            ${
+              scrolled && activeTab !== 'code'
+                ? 'sm:px-4 sm:pt-3'
+                : `h-14 border-b ${activeTab === 'overview' && !scrolled ? 'border-white/10 bg-transparent' : 'bg-canvas'} ${scrolled ? 'border-ink/25' : activeTab === 'overview' ? '' : 'border-line'}`
+            }
           `}
         >
-          <div className="container-shell flex h-full items-center justify-between gap-3">
+          <div
+            className={`
+              flex h-14 items-center justify-between gap-3
+              transition-all duration-500 ease-(--ease)
+              ${
+                scrolled && activeTab !== 'code'
+                  ? 'mx-auto max-w-[54rem] border border-ink/20 bg-canvas/95 px-4 sm:px-6'
+                  : 'container-shell'
+              }
+            `}
+          >
 
-            {/* Logo */}
+            {/* Logo + Circular Scroll Ring */}
             <Link
               to={PAGE_PATHS.overview}
-              className="group flex shrink-0 items-baseline"
+              className="group flex shrink-0 items-center gap-2.5"
               title="Uzbit home"
             >
+              <span className="relative grid h-6 w-6 place-items-center" aria-hidden="true">
+                <svg viewBox="0 0 24 24" className="h-6 w-6 -rotate-90">
+                  <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeOpacity="0.18" strokeWidth="1.25" />
+                  <circle
+                    ref={progressCircleRef}
+                    cx="12"
+                    cy="12"
+                    r="9"
+                    fill="none"
+                    stroke="rgb(var(--accent))"
+                    strokeWidth="1.5"
+                    strokeDasharray={2 * Math.PI * 9}
+                    strokeDashoffset={2 * Math.PI * 9}
+                  />
+                </svg>
+                <span className="snow-dust absolute h-1.5 w-1.5 bg-accent transition-transform duration-500 ease-(--ease) group-hover:rotate-90 group-hover:scale-110" />
+              </span>
               <span
                 className="
-                  display text-[1.7rem] leading-none
+                  display text-[1.6rem] leading-none
                   transition-transform duration-500 ease-(--ease)
                   group-active:scale-[0.97]
                 "
               >
                 Uzbit
               </span>
-
-              <span
-                aria-hidden="true"
-                className="
-                  snow-dust ml-0.75 inline-block
-                  h-1.75 w-1.75 bg-accent
-                  transition-transform duration-700 ease-(--ease)
-                  group-hover:rotate-90 group-hover:scale-110
-                "
-              />
             </Link>
 
             {/* Main navigation */}
@@ -334,7 +368,6 @@ export default function App() {
                     <Link
                       key={group.id}
                       to={pathForTab(group.tabs[0])}
-                      aria-label={group.label}
                       aria-current={active ? 'page' : undefined}
                       className="tab tab-motion h-14"
                     >
@@ -342,7 +375,7 @@ export default function App() {
                         aria-hidden="true"
                         className="
                           hidden text-[0.5625rem]
-                          tabular-nums opacity-60 lg:inline
+                          tabular-nums text-muted lg:inline
                         "
                       >
                         {String(index + 1).padStart(2, '0')}
@@ -402,7 +435,7 @@ export default function App() {
           tabIndex={-1}
           style={{ outline: 'none' }}
           className={
-            activeTab === 'code'
+            activeTab === 'code' || activeTab === 'overview'
               ? 'relative z-10 flex w-full max-w-none flex-1 flex-col p-0'
               : 'container-shell relative z-10 flex w-full flex-1 flex-col gap-10 py-8 lg:py-12'
           }
@@ -431,6 +464,7 @@ export default function App() {
                     </div>
                   }
                 >
+                  <ScrollStage pageKey={pageKey} enabled={activeTab !== 'overview' && !isInstrument(activeTab)}>
 
                   {/* Landing */}
                   {activeTab === 'overview' && <Landing />}
@@ -580,6 +614,7 @@ export default function App() {
                   {/* Coding workspace */}
                   {activeTab === 'code' && <CodeLearningSpace />}
 
+                  </ScrollStage>
                 </React.Suspense>
               </motion.div>
             </AnimatePresence>

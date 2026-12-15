@@ -113,7 +113,7 @@ const textOf = (html: string) => html.replace(/<!-- -->/g, '').replace(/<[^>]*>/
 
 test('the landing page renders', () => {
   const html = render(React.createElement(Landing));
-  assert.match(textOf(html), /Math you can move\. Code you can break\./);
+  assert.match(textOf(html), /Write code that survives contact\./);
   // The live lab is on the page, with its program and the terminal command.
   const text = html.replace(/<!-- -->/g, '').replace(/<[^>]*>/g, '');
   assert.match(text, /python3 roots\.py/);
@@ -186,20 +186,20 @@ const renderLandingAs = (auth: Partial<AuthState>) => {
 
 test('a new visitor sees the landing page with sign-up and log-in', () => {
   const html = renderLandingAs({});
-  assert.match(textOf(html), /Math you can move/);
+  assert.match(textOf(html), /Write code that survives contact/);
   assert.match(html, /href="\/signup"[^>]*>(?:<[^>]+>)*Create a free account/);
   assert.match(html, /href="\/login"[^>]*>(?:<[^>]+>)*Log in/);
 });
 
 test('a signed-in learner never sees the landing page: it hands over to the dashboard', () => {
   const html = renderLandingAs({ user: { id: 'u1', email: 'a@b.c' } as AuthState['user'] });
-  assert.ok(!textOf(html).includes('Math you can move'), 'the marketing page must not render for a signed-in user');
+  assert.ok(!textOf(html).includes('Write code that survives contact'), 'the marketing page must not render for a signed-in user');
   assert.ok(!html.includes('Create a free account'));
 });
 
 test('while the session is still being checked, the landing page does not flash', () => {
   const html = renderLandingAs({ loading: true });
-  assert.ok(!textOf(html).includes('Math you can move'));
+  assert.ok(!textOf(html).includes('Write code that survives contact'));
   assert.match(html, /Opening Uzbit/);
 });
 

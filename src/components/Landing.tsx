@@ -1,4 +1,4 @@
-import React, { Suspense, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider';
 import { useProgressData } from '../lib/ProgressProvider';
@@ -6,73 +6,61 @@ import { getTrack, nextIncompleteLesson, TOTAL_LESSONS, TRACKS } from '../data/m
 import { PROBLEMS } from '../judge/data/problems';
 import { LANGUAGE_META } from '../judge/types';
 import { lessonPath, PAGE_PATHS } from '../lib/routes';
+import { LivePlateCanvas } from '../ui/LivePlateCanvas';
+import { HorizonArc } from '../ui/HorizonArc';
 import { Reveal } from '../ui/Reveal';
 import { RuleDraw } from '../ui/RuleDraw';
 import { SplitReveal } from '../ui/SplitReveal';
 import { Magnetic } from '../ui/Magnetic';
-import { CountUp } from './profile/CountUp';
-import { LandingLab } from './landing/LandingLab';
+import { gsap, useGSAP } from '../ui/gsap';
+import { getScrollVelocity } from '../ui/SmoothScroll';
+import { ExecutionXRay } from './landing/ExecutionXRay';
+import { PinnedViewfinder } from './landing/PinnedViewfinder';
+import { ContestArenaBand } from './landing/ContestArenaBand';
+import { ProblemVault } from './landing/ProblemVault';
+import { WorkbenchIndex } from './landing/WorkbenchIndex';
 import { NewYearCountdown } from '../snow/NewYearCountdown';
 import { KaTeX } from './KaTeX.tsx';
 
-// The 3D scene stays out of the landing-page request until it is near the viewport.
-const SolidShowcase = React.lazy(() => import('./landing/SolidShowcase'));
-const SOLID_SHOWCASE_PLACEHOLDER = <div className="tone-night aspect-2/1 w-full border border-line bg-panel" aria-hidden="true" />;
+const BASE = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
 
-const LazySolidShowcase: React.FC = () => {
-  const hostRef = useRef<HTMLDivElement>(null);
-  const [visible, setVisible] = useState(false);
-
-  useEffect(() => {
-    const host = hostRef.current;
-    if (!host) return;
-    if (typeof IntersectionObserver === 'undefined') {
-      setVisible(true);
-      return;
-    }
-
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry.isIntersecting) return;
-        setVisible(true);
-        observer.disconnect();
-      },
-      { rootMargin: '0px 0px 180px 0px' },
-    );
-    observer.observe(host);
-    return () => observer.disconnect();
-  }, []);
-
-  return (
-    <div
-      ref={hostRef}
-      role="region"
-      aria-label="Interactive 3D model"
-      tabIndex={visible ? undefined : 0}
-      onFocus={() => setVisible(true)}
-      data-cursor="view"
-      data-cursor-label="Drag"
-    >
-      {visible ? <Suspense fallback={SOLID_SHOWCASE_PLACEHOLDER}><SolidShowcase /></Suspense> : SOLID_SHOWCASE_PLACEHOLDER}
-    </div>
-  );
-};
+const HERO_PLATES = [
+  {
+    id: 'prism',
+    label: 'Refractive Prism · Execution X-Ray',
+    src: `${BASE}plates/hero-prism.jpg`,
+    focalX: 0.68,
+    focalY: 0.48,
+    refraction: 0.95,
+  },
+  {
+    id: 'monolith',
+    label: 'Obsidian Monolith · Contest Arena',
+    src: `${BASE}plates/arena-monolith.jpg`,
+    focalX: 0.72,
+    focalY: 0.5,
+    refraction: 0.8,
+  },
+  {
+    id: 'lattice',
+    label: 'Optical Caustic · Computational Lab',
+    src: `${BASE}plates/hero-prism.jpg`,
+    focalX: 0.56,
+    focalY: 0.42,
+    refraction: 1.15,
+  },
+] as const;
 
 const judgeServiceOn = Boolean((import.meta as { env?: Record<string, string | undefined> }).env?.VITE_JUDGE0_URL);
 
-const LEVEL = { easy: 1, medium: 2, hard: 3 } as const;
-const pad = (n: number) => String(n).padStart(2, '0');
-
-/** What drifts past in the ticker between the opening and the first section. Purely decorative. */
-const FORMULAS = [
-  'a^2 + b^2 = c^2',
+const RIBBON_EXPRESSIONS = [
+  'O(n \\log n)',
+  'dp[i] = \\max(a_i,\\; dp[i-1] + a_i)',
+  '\\gcd(a, b) = \\gcd(b,\\; a \\bmod b)',
+  'T(n) = 2T(n/2) + O(n)',
   'e^{i\\pi} + 1 = 0',
-  'V = \\frac{1}{3}\\pi r^2 h',
-  '\\sin^2\\theta + \\cos^2\\theta = 1',
-  '\\frac{\\Delta y}{\\Delta x} = f\'(x)',
 ];
 
-/** A section's running head: its number, its name, and a hairline that carries the eye across. */
 const Folio: React.FC<{ n: string; name: string }> = ({ n, name }) => (
   <div className="label flex items-center gap-4">
     <span className="text-ink! tabular-nums">{n}</span>
@@ -81,22 +69,6 @@ const Folio: React.FC<{ n: string; name: string }> = ({ n, name }) => (
   </div>
 );
 
-
-/**
- * The section number, set huge and printed in the hairline colour so it reads as paper texture rather than content.
- * It sits behind the section (-z-10), drifts a little against the scroll where the browser supports it, and is hidden
- * from assistive technology. Place it inside a `relative` section.
- */
-const Numeral: React.FC<{ n: string; className?: string }> = ({ n, className = '' }) => (
-  <span
-    aria-hidden="true"
-    className={`num drift pointer-events-none absolute -z-10 select-none text-[clamp(9rem,22vw,20rem)] leading-none text-line ${className}`}
-  >
-    {n}
-  </span>
-);
-
-/** Button text that rolls up on hover and is replaced by an identical copy (see .roll in index.css). */
 const Roll: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <span className="roll">
     <span>{children}</span>
@@ -104,46 +76,96 @@ const Roll: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   </span>
 );
 
-/** A full-bleed ticker of formulas, set between hairlines. Decorative, so it is hidden from screen readers. */
-const Interlude: React.FC = () => (
-  <div className="relative left-1/2 w-screen -translate-x-1/2" aria-hidden="true">
-    <div className="marquee border-y border-line py-5" style={{ '--marquee-gap': '4rem' } as React.CSSProperties}>
-      {[0, 1].map((copy) => (
-        <div key={copy} className="marquee-track items-center">
-          {FORMULAS.map((formula) => (
-            <React.Fragment key={formula}>
-              <span className="display shrink-0 whitespace-nowrap text-[clamp(2.2rem,5vw,4.5rem)] leading-none text-ink/85">
-                <KaTeX math={formula} />
-              </span>
-              <i className="block h-2 w-2 shrink-0 bg-accent" />
-            </React.Fragment>
-          ))}
-        </div>
-      ))}
-    </div>
-  </div>
-);
+/** Velocity-reactive marquee between the hero and the scroll-pinned viewfinder. */
+const Interlude: React.FC = () => {
+  const wrapRef = useRef<HTMLDivElement>(null);
 
-const Meter: React.FC<{ level: 1 | 2 | 3 }> = ({ level }) => (
-  <span className="inline-flex gap-0.75" aria-hidden="true">
-    {[1, 2, 3].map((n) => (
-      <i key={n} className={`block h-0.75 w-3 ${n <= level ? 'bg-ink' : 'bg-line'}`} />
-    ))}
-  </span>
-);
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    const skewTo = gsap.quickTo(el, 'skewX', { duration: 0.35, ease: 'power3.out' });
+    const update = () => {
+      const v = getScrollVelocity();
+      skewTo(Math.max(-6, Math.min(6, v * 0.14)));
+    };
+    gsap.ticker.add(update);
+    return () => {
+      gsap.ticker.remove(update);
+    };
+  }, []);
+
+  return (
+    <div ref={wrapRef} className="relative w-full overflow-hidden border-y border-line bg-canvas" aria-hidden="true">
+      <div className="marquee py-5" style={{ '--marquee-gap': '4rem' } as React.CSSProperties}>
+        {[0, 1].map((copy) => (
+          <div key={copy} className="marquee-track items-center">
+            {RIBBON_EXPRESSIONS.map((formula) => (
+              <React.Fragment key={formula}>
+                <span className="display shrink-0 whitespace-nowrap text-[clamp(1.9rem,4vw,3.4rem)] leading-none text-ink/85">
+                  <KaTeX math={formula} />
+                </span>
+                <i className="block h-2 w-2 shrink-0 bg-accent" />
+              </React.Fragment>
+            ))}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
 
 /**
- * The front page, for people who are new here. Signed-in learners never see it: they go straight to their dashboard.
- * It leads with something to do (change a number, break a program) rather than something to read.
+ * Coding-first, Night-first full-bleed landing page.
+ * Features a 3-plate WebGL Hero with Execution X-Ray + ruler HUD,
+ * a scroll-pinned horizontal Viewfinder chapter, Rated Contests (Obsidian Monolith),
+ * Solar Horizon arc transitions into the Paper Problem Vault, and an interactive Workbench Index.
  */
 export const Landing: React.FC = () => {
   const { user, loading, configured } = useAuth();
   const { doneLessons, attempts } = useProgressData();
+  const [plateIdx, setPlateIdx] = useState(0);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const exploreTargetRef = useRef<HTMLDivElement>(null);
+
+  useGSAP(
+    () => {
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+      gsap.from('.hero-stagger', {
+        y: 24,
+        opacity: 0,
+        duration: 0.9,
+        stagger: 0.08,
+        ease: 'pressProof',
+        clearProps: 'transform,opacity',
+      });
+
+      gsap.utils.toArray<HTMLElement>('.gsap-numeral').forEach((numEl) => {
+        gsap.fromTo(
+          numEl,
+          { yPercent: 18 },
+          {
+            yPercent: -18,
+            ease: 'none',
+            scrollTrigger: {
+              trigger: numEl.parentElement ?? numEl,
+              start: 'top bottom',
+              end: 'bottom top',
+              scrub: 0.8,
+            },
+          },
+        );
+      });
+    },
+    { scope: rootRef },
+  );
 
   if (user) return <Navigate to={PAGE_PATHS.dashboard} replace />;
   if (loading) {
     return (
-      <p role="status" className="label py-24 text-center">
+      <p role="status" className="tone-night bg-canvas label py-32 text-center text-ink">
         Opening Uzbit…
       </p>
     );
@@ -151,253 +173,298 @@ export const Landing: React.FC = () => {
 
   const hasLocalProgress = doneLessons.size > 0 || attempts.length > 0;
   const next = nextIncompleteLesson((id) => doneLessons.has(id));
-  const firstTrack = TRACKS[0];
-  const path = firstTrack.lessons.slice(0, 5);
-  const sample = PROBLEMS.filter((p) => p.tests.some((t) => t.example)).slice(0, 5);
 
-  const facts: [number, string][] = [
-    [TRACKS.length, 'learning paths'],
-    [TOTAL_LESSONS, 'short lessons'],
-    [PROBLEMS.length, 'coding problems'],
-    [Object.keys(LANGUAGE_META).length, 'programming languages'],
-  ];
+  const primary = configured
+    ? { to: PAGE_PATHS.signup, label: 'Create a free account' }
+    : { to: PAGE_PATHS.code, label: 'Enter the Arena' };
+  const secondary = configured
+    ? { to: PAGE_PATHS.login, label: 'Log in' }
+    : { to: PAGE_PATHS.curriculum, label: 'Explore learning paths' };
 
-  // With accounts on, the way in is to sign up. Without a backend, there is nothing to sign up to.
-  const primary = configured ? { to: PAGE_PATHS.signup, label: 'Create a free account' } : { to: PAGE_PATHS.curriculum, label: 'Start learning' };
-  const secondary = configured ? { to: PAGE_PATHS.login, label: 'Log in' } : { to: PAGE_PATHS.code, label: 'Try the coding practice' };
+  const languageCount = Object.keys(LANGUAGE_META).length;
+  const activePlate = HERO_PLATES[plateIdx];
+
+  const stepPlate = (delta: number) => {
+    setPlateIdx((prev) => (prev + delta + HERO_PLATES.length) % HERO_PLATES.length);
+  };
+
+  const scrollToExplore = () => {
+    exploreTargetRef.current?.scrollIntoView({ behavior: 'smooth' });
+  };
 
   return (
-    <div className="flex flex-col gap-24 sm:gap-32">
-      {hasLocalProgress && (
-        <aside aria-label="Welcome back" className="-mb-10 flex w-full flex-wrap items-center justify-between gap-4 border-y border-line py-4">
-          <p className="text-[0.95rem]">
-            Welcome back.{' '}
-            {next && (
-              <>
-                Next up: <strong className="font-semibold">{next.title}</strong>, in {getTrack(next.trackId)?.title}.
-              </>
-            )}
-          </p>
-          <div className="flex gap-2">
-            {next && (
-              <Link to={lessonPath(next.trackId, next.slug)} className="btn btn-primary btn-sm">
-                Continue
-              </Link>
-            )}
-            <Link to={PAGE_PATHS.dashboard} className="btn btn-secondary btn-sm">
-              Open dashboard
-            </Link>
-          </div>
-        </aside>
-      )}
+    <div ref={rootRef} className="tone-night flex flex-col bg-canvas text-ink">
+      {/* =====================================================================
+          00 / FULL-BLEED 100SVH HERO — Live Plate + Execution X-Ray + HUD
+          ===================================================================== */}
+      <section
+        aria-labelledby="hero-heading"
+        className="relative flex min-h-[100svh] flex-col justify-between overflow-hidden bg-[#0C0B0A] pt-14"
+      >
+        <LivePlateCanvas
+          key={activePlate.id}
+          src={activePlate.src}
+          focalX={activePlate.focalX}
+          focalY={activePlate.focalY}
+          refraction={activePlate.refraction}
+          parallax={0.85}
+        />
 
-      {/* Opening: the promise, then the proof, right away */}
-      <section aria-labelledby="hero-heading" className="flex flex-col gap-14">
-        <div className="flex flex-col gap-10">
-          <p className="label enter" style={{ '--i': 0 } as React.CSSProperties}>
-            A free workbench for math and code
-          </p>
-          {/* Two lines on purpose: the second steps in by one grid column (on wide screens), so the headline is not a flat block. */}
-          <h1 id="hero-heading" className="display text-[clamp(3rem,8.4vw,7.5rem)] leading-[0.92]">
-            <SplitReveal as="span" text="Math you can move." className="block" />
-            <SplitReveal as="span" text="Code you can break." delay={380} className="block lg:pl-[8.33%]" />
-          </h1>
-        </div>
+        {/* Readability gradient scrims */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0C0B0A]/92 via-[#0C0B0A]/62 to-[#0C0B0A]/25"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-44 bg-gradient-to-t from-[#0C0B0A] to-transparent"
+        />
 
-        <div className="grid gap-10 lg:grid-cols-12">
-          <div className="enter flex flex-col gap-8 lg:col-span-6" style={{ '--i': 5 } as React.CSSProperties}>
-            <p className="lede max-w-[34ch] text-[1.5rem]!">
-              Algebra, geometry, calculus and programming, learned by pushing on them. When something breaks, you see where and why.
-            </p>
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-              <Magnetic>
-                <Link to={primary.to} className="btn btn-primary btn-lg">
-                  <Roll>{primary.label}</Roll>
-                  <span aria-hidden="true" className="btn-arrow">→</span>
+        <div className="container-shell relative z-10 flex flex-1 flex-col justify-center gap-6 py-6 lg:py-8">
+          {hasLocalProgress && (
+            <aside
+              aria-label="Welcome back"
+              className="hero-stagger flex w-full flex-wrap items-center justify-between gap-4 border border-line bg-[#0C0B0A]/80 px-5 py-3"
+            >
+              <p className="text-[0.92rem]">
+                Welcome back.{' '}
+                {next && (
+                  <>
+                    Next up: <strong className="font-semibold">{next.title}</strong>, in {getTrack(next.trackId)?.title}.
+                  </>
+                )}
+              </p>
+              <div className="flex gap-2">
+                {next && (
+                  <Link to={lessonPath(next.trackId, next.slug)} className="btn btn-primary btn-sm">
+                    Continue
+                  </Link>
+                )}
+                <Link to={PAGE_PATHS.dashboard} className="btn btn-secondary btn-sm">
+                  Open dashboard
                 </Link>
-              </Magnetic>
-              <Link to={secondary.to} className="btn btn-secondary btn-lg">
-                <Roll>{secondary.label}</Roll>
-              </Link>
+              </div>
+            </aside>
+          )}
+
+          <div className="grid items-center gap-10 lg:grid-cols-12">
+            {/* Left: Monumental Coding & Contest Thesis */}
+            <div className="flex flex-col gap-6 lg:col-span-6">
+              <div className="hero-stagger flex items-center gap-3">
+                <span className="inline-block h-2 w-2 bg-accent" aria-hidden="true" />
+                <p className="label text-ink!">Competitive Coding Arena &amp; Computational Lab</p>
+              </div>
+
+              <h1 id="hero-heading" className="display text-[clamp(3rem,6.8vw,6.2rem)] leading-[0.91]">
+                <SplitReveal as="span" text="Write code that" className="block" />
+                <SplitReveal as="span" text="survives contact." delay={320} className="block lg:pl-[8%]" />
+              </h1>
+
+              <p className="hero-stagger lede max-w-[38ch] text-[1.2rem]! text-ink/85 sm:text-[1.35rem]!">
+                Solve algorithmic challenges across {languageCount} runtimes, inspect every millisecond under load, and climb the rated ladder.
+              </p>
+
+              <div className="hero-stagger flex flex-col gap-3 sm:flex-row sm:items-center">
+                <Magnetic>
+                  <Link to={primary.to} className="btn btn-primary btn-lg">
+                    <Roll>{primary.label}</Roll>
+                    <span aria-hidden="true" className="btn-arrow">→</span>
+                  </Link>
+                </Magnetic>
+                <Link to={secondary.to} className="btn btn-secondary btn-lg">
+                  <Roll>{secondary.label}</Roll>
+                </Link>
+              </div>
+
+              <NewYearCountdown className="hero-stagger" />
             </div>
-            <p className="label">{configured ? 'No card needed. Your progress follows you to every device.' : 'Free to use. Your progress is saved in this browser.'}</p>
-          </div>
 
-          <div className="flex flex-col lg:col-span-5 lg:col-start-8">
-            {/* A definition list reads label, then value. flex-col-reverse puts the big number on top visually. */}
-            <dl className="enter snow-ledge grid grid-cols-2 border-t border-line" style={{ '--i': 6 } as React.CSSProperties}>
-              {facts.map(([value, label], i) => (
-                <div key={label} className={`flex flex-col-reverse justify-end gap-2 border-b border-line py-5 ${i % 2 === 0 ? 'border-r pr-5' : 'pl-5'}`}>
-                  <dt className="label">{label}</dt>
-                  <dd className="num text-[clamp(3rem,5vw,4.5rem)]">
-                    <CountUp value={value} />
-                  </dd>
-                </div>
-              ))}
-            </dl>
-            <NewYearCountdown className="enter mt-8" />
+            {/* Right: Optical Execution X-Ray Stage */}
+            <div className="hero-stagger lg:col-span-6">
+              <div className="mb-3 flex items-center justify-between">
+                <span className="label flex items-center gap-3 text-ink!">
+                  <span className="h-px w-6 bg-accent" aria-hidden="true" />
+                  Live Execution X-Ray
+                </span>
+                <span className="font-label text-[0.625rem] uppercase tracking-[0.12em] text-muted">
+                  Hover code to inspect machine cost
+                </span>
+              </div>
+              <ExecutionXRay />
+            </div>
           </div>
         </div>
 
-        <Reveal variant="wipe-up" className="flex flex-col gap-4">
-          <div className="label flex items-center gap-4">
-            <span className="text-ink!">Plate 01</span>
-            <RuleDraw className="w-10! shrink-0" />
-            Drag a slider. The curve and the program change together.
-          </div>
-          <LandingLab />
-        </Reveal>
-      </section>
-
-      <Interlude />
-
-      {/* 01 Learn: a real path, with real lessons */}
-      <section aria-labelledby="learn-heading" className="relative grid gap-12 lg:grid-cols-12">
-        <Numeral n="01" className="-top-20 right-0" />
-        <Reveal className="flex flex-col gap-6 lg:col-span-5 lg:sticky lg:top-[calc(var(--header-h)+2rem)] lg:self-start">
-          <Folio n="01" name="Learn" />
-          <SplitReveal as="h2" id="learn-heading" text="One idea per lesson." inView className="display block text-[clamp(2.4rem,4.6vw,4rem)]" />
-          <p className="max-w-[40ch] text-[1.02rem] text-muted">
-            Each lesson gives you something to move and a question to check that it landed. Work down a path, or jump to what you need this week.
-          </p>
-          <Link to={PAGE_PATHS.curriculum} className="btn btn-secondary self-start">
-            <Roll>See all {TOTAL_LESSONS} lessons</Roll>
-            <span aria-hidden="true" className="btn-arrow">→</span>
-          </Link>
-        </Reveal>
-
-        <div className="lg:col-span-6 lg:col-start-7">
-          <Reveal>
-            <p className="label border-b border-line pb-3">
-              <span className="text-ink!">{firstTrack.title}</span>
-              <span className="mx-3" aria-hidden="true">
-                /
+        {/* Bottom Architectural HUD Bar (Scroll cue + Ruler Gauge + Plate Switcher) */}
+        <div className="relative z-10 border-t border-line bg-[#0C0B0A]/85">
+          <div className="container-shell flex flex-wrap items-center justify-between gap-4 py-3.5">
+            <button
+              type="button"
+              onClick={scrollToExplore}
+              className="group flex items-center gap-3 font-label text-[0.65rem] uppercase tracking-[0.14em] text-ink/85 transition-colors hover:text-ink"
+            >
+              <span className="grid h-7 w-7 place-items-center rounded-full border border-line transition-colors group-hover:border-accent group-hover:text-accent">
+                ↓
               </span>
-              {firstTrack.blurb}
-            </p>
-          </Reveal>
-          <ol>
-            {path.map((lesson, i) => (
-              <Reveal as="li" key={lesson.id} index={i} className="border-b border-line">
-                <Link
-                  to={lessonPath(lesson.trackId, lesson.slug)}
-                  className="row-proof group grid grid-cols-[2.5rem_1fr_auto] items-baseline gap-3 py-5"
+              <span>Scroll to explore</span>
+            </button>
+
+            {/* Ruler Gauge (01 |·······| 03) */}
+            <div className="hidden items-center gap-4 md:flex" aria-label="Atmosphere plates">
+              <span className="font-label text-[0.65rem] tabular-nums text-ink">
+                {String(plateIdx + 1).padStart(2, '0')}
+              </span>
+              <div className="relative flex items-center gap-2">
+                {HERO_PLATES.map((plate, i) => {
+                  const active = i === plateIdx;
+                  return (
+                    <button
+                      key={plate.id}
+                      type="button"
+                      onClick={() => setPlateIdx(i)}
+                      aria-label={`Select plate ${i + 1}: ${plate.label}`}
+                      aria-pressed={active}
+                      className="group flex h-5 items-center px-1"
+                    >
+                      <span
+                        className={`block transition-all duration-300 ${
+                          active ? 'h-4 w-[2px] bg-accent' : 'h-2 w-px bg-muted/50 group-hover:bg-ink'
+                        }`}
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+              <span className="font-label text-[0.65rem] tabular-nums text-muted">
+                {String(HERO_PLATES.length).padStart(2, '0')}
+              </span>
+              <span className="ml-2 border-l border-line pl-4 font-label text-[0.6rem] uppercase tracking-[0.12em] text-muted">
+                {activePlate.label}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-4">
+              <span className="hidden font-label text-[0.625rem] uppercase tracking-[0.12em] text-muted sm:inline">
+                {PROBLEMS.length} Problems · {judgeServiceOn ? 'Worker + Judge0' : 'Browser Sandbox'}
+              </span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  aria-label="Previous hero plate"
+                  onClick={() => stepPlate(-1)}
+                  className="grid h-7 w-7 place-items-center rounded-full border border-line font-label text-xs text-ink transition-colors hover:border-ink"
                 >
-                  <span className="label tabular-nums">{pad(i + 1)}</span>
-                  <span className="display text-[1.6rem] sm:text-[1.9rem]">{lesson.title}</span>
-                  <span className="label tabular-nums">{lesson.minutes} min</span>
-                </Link>
-              </Reveal>
-            ))}
-          </ol>
+                  ←
+                </button>
+                <button
+                  type="button"
+                  aria-label="Next hero plate"
+                  onClick={() => stepPlate(1)}
+                  className="grid h-7 w-7 place-items-center rounded-full border border-accent bg-accent font-label text-xs text-accent-ink transition-opacity hover:opacity-90"
+                >
+                  →
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
-      {/* 02 Explore: a real 3D solid */}
-      <section aria-labelledby="explore-heading" className="relative flex flex-col gap-10">
-        <Numeral n="02" className="-left-2 -top-20" />
-        <Reveal className="grid gap-6 lg:grid-cols-12">
-          <div className="lg:col-span-5">
-            <Folio n="02" name="Explore" />
-          </div>
-          <div className="flex flex-col gap-5 lg:col-span-7">
-            <SplitReveal as="h2" id="explore-heading" text="Every shape, from every side." inView className="display block text-[clamp(2.4rem,4.6vw,4rem)]" />
-            <p className="max-w-[52ch] text-[1.02rem] text-muted">
-              Turn a solid with your mouse or finger. Change an edge or a height and the volume and surface area follow, with each step of the working shown.
+      {/* Velocity-reactive algorithmic expression ribbon */}
+      <div ref={exploreTargetRef}>
+        <Interlude />
+      </div>
+
+      {/* =====================================================================
+          01 / SCROLL-PINNED CLIP-PATH VIEWFINDER (4 Interactive Engine Chapters)
+          ===================================================================== */}
+      <PinnedViewfinder />
+
+      {/* =====================================================================
+          02 / RATED CONTESTS & RATING LADDER (Obsidian Monolith Plate)
+          ===================================================================== */}
+      <ContestArenaBand />
+
+      {/* Curved Solar Horizon Arc (Night → Paper transition) */}
+      <HorizonArc variant="night-to-paper" />
+
+      {/* =====================================================================
+          03 / PROBLEM ARCHIVE (Warm Paper Contrast Band)
+          ===================================================================== */}
+      <ProblemVault />
+
+      {/* Curved Solar Horizon Arc (Paper → Night transition) */}
+      <HorizonArc variant="paper-to-night" />
+
+      {/* =====================================================================
+          04 / SUPPORTING COMPUTATIONAL TOOLKIT (Interactive Workbench Index)
+          ===================================================================== */}
+      <section aria-labelledby="toolkit-heading" className="relative overflow-hidden bg-canvas py-24 sm:py-32">
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 320 220"
+          className="gsap-numeral pointer-events-none absolute -top-6 right-4 z-0 h-56 w-80 select-none opacity-45 sm:h-72 sm:w-96"
+        >
+          <text
+            x="310"
+            y="185"
+            textAnchor="end"
+            fill="none"
+            stroke="rgb(var(--line))"
+            strokeWidth="1.25"
+            className="num"
+            style={{ fontSize: '190px' }}
+          >
+            04
+          </text>
+        </svg>
+
+        <div className="container-shell relative z-10 flex flex-col gap-14">
+          <div className="grid items-end gap-8 lg:grid-cols-12">
+            <Reveal className="flex flex-col gap-5 lg:col-span-7">
+              <Folio n="04" name="Explore Every Workbench" />
+              <SplitReveal
+                as="h2"
+                id="toolkit-heading"
+                text="Math underneath the code."
+                inView
+                className="display block text-[clamp(2.4rem,4.6vw,4rem)]"
+              />
+            </Reveal>
+            <p className="max-w-[44ch] text-[1rem] text-muted lg:col-span-5">
+              Switch between live Python root solving, 3D polyhedra inspection, graphing, and {TOTAL_LESSONS} guided math &amp; CS notes—all sharing one precision design language.
             </p>
           </div>
-        </Reveal>
-        <Reveal variant="wipe-up" className="flex flex-col gap-4">
-          <div className="label flex items-center gap-4">
-            <span className="text-ink!">Plate 02</span>
-            <RuleDraw className="w-10! shrink-0" />
-            Turn the solid. The numbers follow.
-          </div>
-          {/* The page cursor grows over the scene and says what to do. */}
-          <LazySolidShowcase />
-        </Reveal>
-      </section>
 
-      {/* 03 Practice: the terminal */}
-      <section aria-labelledby="practice-heading" className="relative grid gap-12 lg:grid-cols-12">
-        <Numeral n="03" className="-top-20 right-0" />
-        <Reveal className="order-1 flex flex-col gap-6 lg:order-2 lg:col-span-5 lg:col-start-8">
-          <Folio n="03" name="Practice" />
-          <SplitReveal as="h2" id="practice-heading" text="Run it. Read the error." inView className="display block text-[clamp(2.4rem,4.6vw,4rem)]" />
-          <p className="max-w-[40ch] text-[1.02rem] text-muted">The terminal prints what a real one prints, so you learn to read errors the way programmers do.</p>
-          <ol className="flex flex-col">
-            {[
-              'Every error names its file, line and column, with a marker under the exact spot.',
-              'Click a line in the error and the editor jumps to it.',
-              'Wrong lines are underlined in your code, where you wrote them.',
-            ].map((t, i) => (
-              <Reveal as="li" key={t} index={i} className="grid grid-cols-[2rem_1fr] gap-2 border-t border-line py-3 text-[0.95rem]">
-                <span className="label tabular-nums">{pad(i + 1)}</span>
-                {t}
-              </Reveal>
-            ))}
-          </ol>
-          <Link to={PAGE_PATHS.code} className="btn btn-secondary self-start">
-            <Roll>Open the coding practice</Roll>
-            <span aria-hidden="true" className="btn-arrow">→</span>
-          </Link>
-        </Reveal>
-
-        <div className="order-2 lg:order-1 lg:col-span-6">
-          <Reveal>
-            <p className="label border-b border-line pb-3">
-              <span className="text-ink!">Problems to start with</span>
-            </p>
-          </Reveal>
-          <ul>
-            {sample.map((p, i) => (
-              <Reveal as="li" key={p.id} index={i} className="border-b border-line">
-                <Link
-                  to={`${PAGE_PATHS.code}?problem=${p.id}`}
-                  className="row-proof group grid grid-cols-[1fr_auto] items-center gap-4 py-4"
-                >
-                  <span className="display text-[1.4rem]">{p.title}</span>
-                  <span className="label flex items-center gap-3">
-                    {p.difficulty}
-                    <Meter level={LEVEL[p.difficulty]} />
-                  </span>
-                </Link>
-              </Reveal>
-            ))}
-          </ul>
-          <p className="label mt-4 normal-case tracking-normal">
-            {Object.values(LANGUAGE_META)
-              .map((l) => l.label)
-              .join(' · ')}
-            {' — '}
-            {judgeServiceOn ? 'in-browser sandbox + live judge server.' : 'runs directly in your browser.'}
-          </p>
+          <WorkbenchIndex />
         </div>
       </section>
 
-      {/* Close */}
-      <section aria-labelledby="final-heading" className="relative pt-10">
-        <RuleDraw strong className="mb-10" />
-        <Reveal className="flex flex-col items-start gap-10">
+      {/* =====================================================================
+          05 / CLOSING CALL TO ACTION
+          ===================================================================== */}
+      <section aria-labelledby="final-heading" className="relative border-t border-line bg-canvas py-24 sm:py-32">
+        <div className="container-shell flex flex-col items-start gap-10">
+          <span className="label text-accent">Ready to compile</span>
           <SplitReveal
             as="h2"
             id="final-heading"
             inView
-            text={`Your first lesson takes about ${TRACKS[0].lessons[0].minutes} minutes.`}
-            className="display block max-w-[18ch] text-[clamp(2.8rem,7vw,6.5rem)] leading-[0.92]"
+            text="Your next submission runs in milliseconds."
+            className="display block max-w-[16ch] text-[clamp(2.8rem,7vw,6.4rem)] leading-[0.92]"
           />
           <div className="flex flex-col gap-3 sm:flex-row">
             <Magnetic>
-              <Link to={primary.to} className="btn btn-primary btn-lg">
-                <Roll>{primary.label}</Roll>
+              <Link to={PAGE_PATHS.code} className="btn btn-primary btn-lg">
+                <Roll>Open Coding Arena</Roll>
                 <span aria-hidden="true" className="btn-arrow">→</span>
               </Link>
             </Magnetic>
-            <Link to={secondary.to} className="btn btn-secondary btn-lg">
-              <Roll>{secondary.label}</Roll>
+            <Link to={configured ? PAGE_PATHS.signup : PAGE_PATHS.curriculum} className="btn btn-secondary btn-lg">
+              <Roll>{configured ? 'Create a free account' : 'Browse curriculum'}</Roll>
             </Link>
           </div>
-        </Reveal>
+        </div>
       </section>
     </div>
   );
