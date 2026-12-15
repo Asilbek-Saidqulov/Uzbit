@@ -3,6 +3,7 @@ import PY_BOOT from './boot.py?raw';
 import type { Language, RawResult, StreamChunk } from '../types';
 import { buildRawResult, joinStream, type WorkerReply } from './diagnostics';
 import { mapJudge0 } from './judge0';
+import { supabase } from '../../lib/supabase'; // adjust the path and export name to match yours
 
 export interface RunRequest {
   language: Language;
@@ -157,9 +158,20 @@ async function runNative(req: RunRequest): Promise<RawResult> {
     };
   }
   try {
+    if (!supabase) {
+      return { kind: 'unavailable', stdout: '', error: 'Login is not configured.', timeMs: 0 };
+    }
+    const { data } = await supabase.auth.getSession();
+    const accessToken = data.session?.access_token;
+    if (!accessToken) {
+      return { kind: 'unavailable', stdout: '', error: 'Log in to run C++ and Rust.', timeMs: 0 };
+    }
     const response = await fetch(JUDGE0_URL, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${accessToken}`,
+      },
       body: JSON.stringify({
         source_code: req.code,
         language_id: languageId,
