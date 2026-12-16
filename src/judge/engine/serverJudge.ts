@@ -107,12 +107,34 @@ export interface Judge0Job {
 /** Runs the jobs and returns one Judge0-shaped result per job, in order. Null if the judge could not be reached. */
 export type RunBatch = (jobs: Judge0Job[]) => Promise<unknown[] | null>;
 
+/** What happened on one test. Never carries the test's input, its expected output or the program's output. */
+export interface TestOutcome {
+  /** Position, starting at 1. */
+  n: number;
+  /** True for a hidden test, false for an example. */
+  hidden: boolean;
+  verdict: Verdict;
+  timeMs: number;
+}
+
+/** The limits one judging actually applied, kept with the result so it can be explained later. */
+export interface AppliedLimits {
+  /** The time limit a run is judged against: the declared limit times the language multiplier. */
+  timeMs: number;
+  cpuSeconds: number;
+  wallSeconds: number;
+  memoryKb: number;
+}
+
 export interface ServerResult {
   verdict: Verdict;
   message: string;
   passed: number;
   total: number;
   maxTimeMs: number;
+  /** One entry per test, including tests after the first failure. Empty when nothing could be judged. */
+  tests?: TestOutcome[];
+  limits?: AppliedLimits;
 }
 
 const firstLines = (text: string | undefined, n = 3) => (text ?? '').split('\n').slice(0, n).join('\n').trim();
@@ -151,35 +173,48 @@ export async function judgeOnServer(options: {
     memory_limit: memoryKb,
   }));
 
+  const limits: AppliedLimits = { timeMs: effectiveMs, cpuSeconds: cpu, wallSeconds: wall, memoryKb };
+
   let results: unknown[] | null;
   try {
     results = await runBatch(jobs);
   } catch {
     results = null;
   }
-  if (!results || results.length !== total) return unavailable('The judge service could not be reached. Try again in a moment.');
+  if (!results || results.length !== total) return { ...unavailable('The judge service could not be reached. Try again in a moment.'), limits };
 
-  let maxTimeMs = 0;
-  for (let i = 0; i < total; i++) {
-    const raw = mapJudge0(results[i], language);
-    maxTimeMs = Math.max(maxTimeMs, raw.timeMs);
+  /** The verdict for one test and the message that goes with it. Hidden tests never explain themselves beyond their position. */
+  const classify = (i: number): { verdict: Verdict; message: string; timeMs: number } => {
+    const raw = mapJudge0(results![i], language);
     const position = i + 1;
     const hidden = !tests[i].example;
-    const done = (verdict: Verdict, message: string): ServerResult => ({ verdict, message, passed: i, total, maxTimeMs });
-
-    if (raw.kind === 'unavailable') return unavailable(raw.error || 'The judge service failed. Try again in a moment.');
-    if (raw.kind === 'compile') return done('compile_error', firstLines(raw.error) || 'Compilation failed.');
+    const at = (verdict: Verdict, message: string) => ({ verdict, message, timeMs: raw.timeMs });
+    if (raw.kind === 'unavailable') return at('unavailable', raw.error || 'The judge service failed. Try again in a moment.');
+    if (raw.kind === 'compile') return at('compile_error', firstLines(raw.error) || 'Compilation failed.');
     if (raw.kind === 'timeout' || (raw.kind === 'ok' && raw.timeMs > effectiveMs)) {
-      return done('time_limit', `Time limit exceeded on test ${position} (limit ${effectiveMs} ms for ${language}).`);
+      return at('time_limit', `Time limit exceeded on test ${position} (limit ${effectiveMs} ms for ${language}).`);
     }
-    if (raw.kind === 'memory') return done('memory_limit', `Memory limit exceeded on test ${position} (limit ${problem.memoryMb ?? 64} MB).`);
+    if (raw.kind === 'memory') return at('memory_limit', `Memory limit exceeded on test ${position} (limit ${problem.memoryMb ?? 64} MB).`);
     if (raw.kind === 'runtime') {
       // The error text of a hidden test can quote its input, so only an example's is shown.
-      return done('runtime_error', hidden ? `Runtime error on test ${position}.` : `Runtime error on test ${position}: ${raw.error ?? 'unknown error'}`);
+      return at('runtime_error', hidden ? `Runtime error on test ${position}.` : `Runtime error on test ${position}: ${raw.error ?? 'unknown error'}`);
     }
-    if (!outputsMatch(raw.stdout, tests[i].output, problem.compare ?? defaultPolicy(problem.mode))) return done('wrong_answer', `Wrong answer on test ${position} of ${total}.`);
-  }
-  return { verdict: 'accepted', message: 'All tests passed.', passed: total, total, maxTimeMs };
+    if (!outputsMatch(raw.stdout, tests[i].output, problem.compare ?? defaultPolicy(problem.mode))) return at('wrong_answer', `Wrong answer on test ${position} of ${total}.`);
+    return at('accepted', '');
+  };
+
+  // Every test is classified (they all ran), so the full picture is kept; the verdict is still the first failure.
+  const classified = tests.map((_, i) => classify(i));
+  const outcomes: TestOutcome[] = classified.map((c, i) => ({ n: i + 1, hidden: !tests[i].example, verdict: c.verdict, timeMs: c.timeMs }));
+
+  const firstBad = classified.findIndex((c) => c.verdict !== 'accepted');
+  const upTo = firstBad === -1 ? total : firstBad + 1; // max time counts the tests up to and including the deciding one
+  const maxTimeMs = classified.slice(0, upTo).reduce((m, c) => Math.max(m, c.timeMs), 0);
+
+  if (firstBad === -1) return { verdict: 'accepted', message: 'All tests passed.', passed: total, total, maxTimeMs, tests: outcomes, limits };
+  const bad = classified[firstBad];
+  if (bad.verdict === 'unavailable') return { ...unavailable(bad.message), limits };
+  return { verdict: bad.verdict, message: bad.message, passed: firstBad, total, maxTimeMs, tests: outcomes, limits };
 }
 
 /* ------------------------------------------------------------------ */

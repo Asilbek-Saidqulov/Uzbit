@@ -9,7 +9,7 @@ let pool: Pool;
 before(async () => { if (!SKIP_DB) pool = await freshPool(); });
 after(async () => { await pool?.end(); });
 // Every test starts from an empty queue (users and ratings are irrelevant to it).
-beforeEach(async () => { if (!SKIP_DB) await pool.query('truncate public.attempts'); });
+beforeEach(async () => { if (!SKIP_DB) await pool.query('truncate public.attempts cascade'); });
 
 const users = (n: number) => Promise.all(Array.from({ length: n }, () => addUser(pool)));
 

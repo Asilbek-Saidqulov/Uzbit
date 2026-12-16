@@ -11,6 +11,7 @@ import { getProblem } from '../src/judge/data/problems';
 import { judge0ConfigFromEnv, languageIdsFromEnv, supabaseFromEnv } from './config';
 import { createHiddenTestsLoader } from './hiddenTests';
 import { createJudge0Runner } from './judge0Backend';
+import { createJudgeInfo } from './judgeInfo';
 import { consoleLogger as log } from './log';
 import { restQueueStore } from './queue';
 import { createRest } from './supabaseRest';
@@ -45,6 +46,7 @@ const handle = startWorker(
     getProblem,
     languageIds: languageIdsFromEnv(env),
     worker,
+    judgeInfo: createJudgeInfo(judge, { worker, env }),
     heartbeatMs: int(env.WORKER_HEARTBEAT_MS, 30_000),
     log,
   },

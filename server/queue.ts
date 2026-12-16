@@ -1,5 +1,6 @@
 import type { Language, Verdict } from '../src/judge/types';
-import type { Rest } from './supabaseRest';
+import type { TestOutcome } from '../src/judge/engine/serverJudge';
+import { RestError, type Rest } from './supabaseRest';
 
 export interface ClaimedJob {
   id: string;
@@ -17,6 +18,10 @@ export interface Completion {
   total: number;
   maxTimeMs: number;
   message: string;
+  /** Per-test outcomes, a fingerprint of the tests used, and what judged it. Saved in the judgement history. */
+  results?: TestOutcome[];
+  testSetHash?: string;
+  judgeInfo?: Record<string, unknown>;
 }
 
 /**
@@ -33,6 +38,9 @@ export interface QueueStore {
 
 /** The queue as reached through Supabase's HTTP API (migrations 0011 and 0012). */
 export function restQueueStore(rest: Rest): QueueStore {
+  // Before migration 0015 only the older complete_attempt exists. If the new one is missing, fall back to it (and
+  // remember), so deploying this worker before the migration loses only the extra detail, never a verdict.
+  let hasV2 = true;
   return {
     async claim(worker, perUser) {
       const rows = await rest.rpc<ClaimedJob[]>('claim_next_submission', { p_worker: worker, p_per_user: perUser });
@@ -45,18 +53,32 @@ export function restQueueStore(rest: Rest): QueueStore {
       return (await rest.rpc<boolean>('heartbeat_lease', { p_id: id, p_worker: worker })) === true;
     },
     async complete(id, worker, r) {
-      return (
-        (await rest.rpc<boolean>('complete_attempt', {
-          p_id: id,
-          p_worker: worker,
-          p_status: r.status,
-          p_verdict: r.verdict,
-          p_passed: r.passed,
-          p_total: r.total,
-          p_max_time_ms: r.maxTimeMs,
-          p_message: r.message,
-        })) === true
-      );
+      const base = {
+        p_id: id,
+        p_worker: worker,
+        p_status: r.status,
+        p_verdict: r.verdict,
+        p_passed: r.passed,
+        p_total: r.total,
+        p_max_time_ms: r.maxTimeMs,
+        p_message: r.message,
+      };
+      if (hasV2) {
+        try {
+          return (
+            (await rest.rpc<boolean>('complete_attempt_v2', {
+              ...base,
+              p_results: r.results ?? null,
+              p_test_set_hash: r.testSetHash ?? null,
+              p_judge_info: r.judgeInfo ?? null,
+            })) === true
+          );
+        } catch (e) {
+          if (!(e instanceof RestError && e.status === 404)) throw e;
+          hasV2 = false; // migration 0015 is not applied yet
+        }
+      }
+      return (await rest.rpc<boolean>('complete_attempt', base)) === true;
     },
     async release(id, worker) {
       return (await rest.rpc<boolean>('release_attempt', { p_id: id, p_worker: worker })) === true;

@@ -12,7 +12,10 @@ export function pgQueueStore(pool: Pool): QueueStore {
     markChecking: (id, worker) => bool('select public.mark_attempt_checking($1, $2) as ok', [id, worker]),
     heartbeat: (id, worker) => bool('select public.heartbeat_lease($1, $2) as ok', [id, worker]),
     complete: (id, worker, r: Completion) =>
-      bool('select public.complete_attempt($1, $2, $3, $4, $5, $6, $7, $8) as ok', [id, worker, r.status, r.verdict, r.passed, r.total, r.maxTimeMs, r.message]),
+      bool('select public.complete_attempt_v2($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) as ok', [
+        id, worker, r.status, r.verdict, r.passed, r.total, r.maxTimeMs, r.message,
+        r.results ? JSON.stringify(r.results) : null, r.testSetHash ?? null, r.judgeInfo ? JSON.stringify(r.judgeInfo) : null,
+      ]),
     release: (id, worker) => bool('select public.release_attempt($1, $2) as ok', [id, worker]),
   };
 }

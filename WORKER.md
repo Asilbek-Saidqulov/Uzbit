@@ -64,6 +64,31 @@ so a verdict shows the moment the worker saves it. A slow poll (2.5 s while queu
 while running) runs as a safety net, and if the channel fails to join or drops, polling speeds up to 0.9 s. Realtime
 is an optimisation: with it unavailable everything still works.
 
+## What is kept about every judging, and rejudging
+
+Every time a submission is judged, one row is added to `attempt_judgements` (readable only by the server, never by browsers):
+
+- what happened on **every test** (position, whether it is hidden, verdict, time), never the test's input or output;
+- a **hash of the exact tests** used. Two results with the same hash used identical tests; a different hash means a test changed;
+- what judged it: backend (RapidAPI or private), Judge0 version when it can be read, language id, the limits applied, the worker, and its build (`RENDER_GIT_COMMIT`).
+
+The submission itself keeps showing its latest result, as before. To judge old submissions again, for example after fixing a wrong test:
+
+```
+npm run rejudge -- --problem ab-sum                              # only counts what it would do
+npm run rejudge -- --problem ab-sum --yes                        # does it
+npm run rejudge -- --problem ab-sum --verdicts wrong_answer --yes
+npm run rejudge -- --attempt <submission-id> --yes
+```
+
+(Needs `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`; or call `rejudge_attempt(id)` / `rejudge_problem(problem, verdicts)` in the SQL editor.)
+
+- Rejudges run **after** everyone's new submissions, and do not make anyone's real submission look further back in the queue.
+- A person's old verdict and rating stay until the new result arrives. **If the rejudge cannot finish** (judge down, problem missing), the old result is put back untouched.
+- **A changed verdict changes the rating.** Accepted becoming Wrong answer takes the points away; the reverse gives them back.
+- While being rejudged, a submission shows as queued again for a moment.
+- Roll out in this order: run `0015_judgement_history.sql`, then redeploy the worker. A worker deployed *before* the migration still works (it falls back to the older save and only loses the extra detail).
+
 ## Fairness and capacity
 
 - One person can have at most `WORKER_PER_USER` jobs running. Someone with a long backlog does not delay everyone else.

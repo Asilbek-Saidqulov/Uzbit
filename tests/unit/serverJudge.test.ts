@@ -44,7 +44,48 @@ const run = (results: unknown[] | null, language: Language = 'python') =>
 
 test('every test passing is accepted', async () => {
   const r = await run([ok('3'), ok('9'), ok(SECRET)]);
-  assert.deepEqual({ ...r, maxTimeMs: 0 }, { verdict: 'accepted', message: 'All tests passed.', passed: 3, total: 3, maxTimeMs: 0 });
+  assert.deepEqual({ verdict: r.verdict, message: r.message, passed: r.passed, total: r.total }, { verdict: 'accepted', message: 'All tests passed.', passed: 3, total: 3 });
+});
+
+/* ---------- per-test results, kept for reproducibility (migration 0015) ---------- */
+
+test('every test gets an outcome, including the ones after the first failure', async () => {
+  const r = await run([ok('3'), ok('wrong'), ok(SECRET)]); // test 1 passes, 2 fails, 3 would pass
+  assert.equal(r.verdict, 'wrong_answer');
+  assert.equal(r.passed, 1, 'the verdict and "passed" are unchanged: first failure decides');
+  assert.deepEqual(r.tests?.map((t) => [t.n, t.verdict]), [[1, 'accepted'], [2, 'wrong_answer'], [3, 'accepted']]);
+});
+
+test('outcomes say whether a test is an example or hidden, and never carry test data', async () => {
+  const r = await run([ok('3'), ok('9'), ok(SECRET)]);
+  assert.deepEqual(r.tests?.map((t) => t.hidden), tests.map((t) => !t.example));
+  const text = JSON.stringify(r.tests);
+  for (const t of tests) {
+    assert.ok(!text.includes(t.output) || t.output.length < 3, 'an expected output leaked');
+  }
+  assert.ok(!text.includes(SECRET));
+  assert.deepEqual(Object.keys(r.tests![0]).sort(), ['hidden', 'n', 'timeMs', 'verdict']);
+});
+
+test('the limits that were applied are reported with the result', async () => {
+  const r = await run([ok('3'), ok('9'), ok(SECRET)]);
+  assert.deepEqual(Object.keys(r.limits!).sort(), ['cpuSeconds', 'memoryKb', 'timeMs', 'wallSeconds']);
+  assert.ok(r.limits!.cpuSeconds >= r.limits!.timeMs / 1000, 'the CPU limit is at least the time limit');
+  assert.equal(r.limits!.memoryKb, (stub.memoryMb ?? 64) * 1024);
+});
+
+test('a time-limit failure on a later test is still decided by order, with every time recorded', async () => {
+  const slow = { ...ok('9'), time: '9.5' };
+  const r = await run([ok('3'), slow, { ...ok(SECRET), time: '0.01' }]);
+  assert.equal(r.verdict, 'time_limit');
+  assert.deepEqual(r.tests?.map((t) => t.verdict), ['accepted', 'time_limit', 'accepted']);
+  assert.equal(r.tests?.[1].timeMs, 9500);
+});
+
+test('an unavailable result carries no per-test outcomes', async () => {
+  const r = await judgeOnServer({ problem: stub, tests, code: 'x', language: 'python', languageId: 92, runBatch: async () => null });
+  assert.equal(r.verdict, 'unavailable');
+  assert.equal(r.tests, undefined);
 });
 
 test('the first failing test decides, and its position is reported', async () => {

@@ -43,7 +43,7 @@ async function userIdFor(env: Env, request: Request): Promise<string | null> {
 }
 
 async function queuePositionFor(env: Env, queueSeq: number): Promise<number> {
-  const url = `${env.supabaseUrl}/rest/v1/attempts?select=id&status=in.(queued,sending,checking)&queue_seq=lte.${queueSeq}`;
+  const url = `${env.supabaseUrl}/rest/v1/attempts?select=id&status=in.(queued,sending,checking)&priority=gte.0&queue_seq=lte.${queueSeq}`; // rejudges (priority -1) run last and do not count
   const res = await fetch(url, { method: 'HEAD', headers: { ...serviceHeaders(env.serviceKey), Prefer: 'count=exact' } });
   const total = /\/(\d+)$/.exec(res.headers.get('content-range') ?? '')?.[1];
   return total ? Math.max(1, Number(total)) : 1;

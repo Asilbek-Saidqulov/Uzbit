@@ -14,7 +14,8 @@
     "test:all": "npm test && npm run test:e2e",
     "test:live": "playwright test -c playwright.live.config.ts",
     "test:db": "tsx --test \"tests/db/*.test.ts\"",
-    "worker": "tsx --env-file-if-exists=.env.local --env-file-if-exists=.env server/main.ts"
+    "worker": "tsx --env-file-if-exists=.env.local --env-file-if-exists=.env server/main.ts",
+    "rejudge": "tsx scripts/rejudge.ts"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",

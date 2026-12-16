@@ -2,8 +2,11 @@ import type { JudgeProblem, Language } from '../src/judge/types';
 import { judgeOnServer, languageIdFor, type Judge0Job } from '../src/judge/engine/serverJudge';
 import type { Judge0Runner } from './judge0Backend';
 import type { HiddenTestsLoader } from './hiddenTests';
+import { defaultPolicy } from '../src/judge/engine/compare';
+import type { JudgeBase } from './judgeInfo';
 import type { Logger } from './log';
 import type { ClaimedJob, Completion, QueueStore } from './queue';
+import { testSetHash } from './testSet';
 
 export interface JobDeps {
   store: QueueStore;
@@ -12,6 +15,8 @@ export interface JobDeps {
   getProblem: (id: string) => JudgeProblem | undefined;
   languageIds: Partial<Record<string, number>>;
   worker: string;
+  /** Facts about the judge (backend, version, build) saved with every result. Best effort: failure never blocks judging. */
+  judgeInfo?: () => Promise<JudgeBase>;
   /** How often to extend the lease while a job runs. Must be well under the 2 minute lease. */
   heartbeatMs: number;
   log: Logger;
@@ -58,9 +63,10 @@ export async function processJob(deps: JobDeps, job: ClaimedJob): Promise<JobOut
       return failed('This problem cannot be judged right now. Nothing was recorded; try again later.');
     }
 
+    const allTests = [...problem.tests, ...hidden];
     const result = await judgeOnServer({
       problem,
-      tests: [...problem.tests, ...hidden],
+      tests: allTests,
       code: job.code,
       language: job.language,
       languageId,
@@ -71,7 +77,25 @@ export async function processJob(deps: JobDeps, job: ClaimedJob): Promise<JobOut
         }),
     });
     if (result.verdict === 'unavailable') return failed(result.message, result.total);
-    return { status: 'judged', verdict: result.verdict, passed: result.passed, total: result.total, maxTimeMs: result.maxTimeMs, message: result.message };
+
+    // Enough to explain this verdict later: which tests, which judge, which limits, what happened on every test.
+    let base: JudgeBase = {};
+    try {
+      base = (await deps.judgeInfo?.()) ?? {};
+    } catch {
+      /* optional detail */
+    }
+    return {
+      status: 'judged',
+      verdict: result.verdict,
+      passed: result.passed,
+      total: result.total,
+      maxTimeMs: result.maxTimeMs,
+      message: result.message,
+      results: result.tests,
+      testSetHash: testSetHash(allTests),
+      judgeInfo: { ...base, languageId, language: job.language, compare: (problem.compare ?? defaultPolicy(problem.mode)).kind, limits: result.limits },
+    };
   }
 
   let completion: Completion;
