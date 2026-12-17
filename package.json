@@ -15,7 +15,8 @@
     "test:live": "playwright test -c playwright.live.config.ts",
     "test:db": "tsx --test \"tests/db/*.test.ts\"",
     "worker": "tsx --env-file-if-exists=.env.local --env-file-if-exists=.env server/main.ts",
-    "rejudge": "tsx scripts/rejudge.ts"
+    "rejudge": "tsx scripts/rejudge.ts",
+    "loadtest": "tsx scripts/loadtest.ts"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",
@@ -38,6 +39,7 @@
     "@tailwindcss/vite": "^4.3.3",
     "@types/katex": "^0.16.8",
     "@types/three": "^0.187.0",
+    "@vercel/analytics": "^2.0.1",
     "@vitejs/plugin-react": "^6.1.1",
     "codemirror": "^6.0.2",
     "dotenv": "^17.2.3",

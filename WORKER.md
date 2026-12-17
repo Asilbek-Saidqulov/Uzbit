@@ -140,3 +140,7 @@ TEST_DATABASE_URL=postgres://user:pw@localhost:5432/uzbit_test npm run test:db
 ```
 
 The database name must contain "test": the schema is dropped and rebuilt on every run.
+
+## Capacity and load testing
+
+See `LOADTEST.md`: how to run `npm run loadtest`, measured results, and the rule for sizing `WORKER_CONCURRENCY` against your Judge0.
