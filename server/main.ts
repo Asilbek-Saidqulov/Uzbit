@@ -11,18 +11,15 @@ import { getProblem } from '../src/judge/data/problems';
 import { judge0ConfigFromEnv, languageIdsFromEnv, supabaseFromEnv } from './config';
 import { createHiddenTestsLoader } from './hiddenTests';
 import { createJudge0Runner } from './judge0Backend';
+import { thresholdsFromEnv } from './health';
+import { createHealthMonitor } from './healthMonitor';
+import { startHealthServer } from './healthServer';
 import { createJudgeInfo } from './judgeInfo';
 import { consoleLogger as log } from './log';
+import { restQueueStats } from './queueStats';
 import { restQueueStore } from './queue';
 import { createRest } from './supabaseRest';
 import { startWorker } from './worker';
-import http from 'node:http';
-
-const port = Number(process.env.PORT) || 3000;
-http.createServer((_req, res) => {
-  res.writeHead(200, { 'Content-Type': 'text/plain' });
-  res.end('ok');
-}).listen(port, '0.0.0.0');
 
 const env = process.env;
 const supabase = supabaseFromEnv(env);
@@ -55,6 +52,17 @@ const handle = startWorker(
 
 log('info', 'judge_backend', { kind: judge.kind, baseUrl: judge.baseUrl });
 setInterval(() => log('info', 'worker_stats', { inFlight: handle.inFlight(), ...handle.counts() }), 60_000).unref();
+
+// Health: /healthz answers from facts (see server/health.ts). Render and most hosts give the port in PORT.
+const queueStats = restQueueStats(rest);
+const port = int(env.PORT, 3000);
+const thresholds = thresholdsFromEnv(env);
+startHealthServer({ snapshot: handle.snapshot, stats: queueStats, token: env.HEALTH_TOKEN?.trim() || undefined, thresholds }, port);
+log('info', 'health_listening', { port, details: env.HEALTH_TOKEN?.trim() ? 'with token' : 'status only (set HEALTH_TOKEN for details)' });
+
+// Once a minute: log the queue numbers, and say so loudly whenever health changes.
+const monitor = createHealthMonitor({ snapshot: handle.snapshot, stats: queueStats, thresholds, log });
+setInterval(() => { void monitor(); }, 60_000).unref();
 
 let shuttingDown = false;
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {

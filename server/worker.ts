@@ -11,7 +11,29 @@ export interface WorkerOptions {
   idleMaxMs: number;
 }
 
+/** What one slot is doing, as timestamps (ms since epoch), so a caller can tell "working" from "stuck". */
+export interface SlotSnapshot {
+  state: 'idle' | 'processing';
+  /** The last time this slot asked the queue for work. */
+  lastClaimAt: number;
+  /** When the current job started, while processing. */
+  jobStartedAt: number | null;
+}
+
+export interface WorkerSnapshot {
+  startedAt: number;
+  slots: SlotSnapshot[];
+  /** The last time a claim call completed without error (even if the queue was empty). Null until the first. */
+  lastClaimOkAt: number | null;
+  /** Claim calls that failed in a row. */
+  claimErrors: number;
+  /** The outcomes of the most recent jobs, oldest first (at most 20). */
+  recent: JobOutcome[];
+  counts: Record<JobOutcome | 'claimed', number>;
+}
+
 export interface WorkerHandle {
+  snapshot(): WorkerSnapshot;
   /** Stops taking new work, waits up to graceMs for running jobs, then hands any still running back to the queue. */
   stop(graceMs: number): Promise<{ released: number }>;
   inFlight(): number;
@@ -24,6 +46,11 @@ export function startWorker(deps: JobDeps, options: WorkerOptions): WorkerHandle
   const sleepers = new Set<() => void>();
   const running = new Map<string, ClaimedJob>();
   const counts = { claimed: 0, judged: 0, failed: 0, lost: 0, unsaved: 0 };
+  const startedAt = Date.now();
+  const slotStates: SlotSnapshot[] = Array.from({ length: Math.max(1, options.concurrency) }, () => ({ state: 'idle', lastClaimAt: startedAt, jobStartedAt: null }));
+  let lastClaimOkAt: number | null = null;
+  let claimErrors = 0;
+  const recent: JobOutcome[] = [];
 
   /** Sleeps, but ends early (and frees its timer) when the worker is stopped. */
   const idle = (ms: number) =>
@@ -38,9 +65,13 @@ export function startWorker(deps: JobDeps, options: WorkerOptions): WorkerHandle
     let wait = options.idleMinMs;
     while (!stopping) {
       let job: ClaimedJob | null = null;
+      slotStates[n].lastClaimAt = Date.now();
       try {
         job = await store.claim(worker, options.perUser);
+        lastClaimOkAt = Date.now();
+        claimErrors = 0;
       } catch (e) {
+        claimErrors++;
         log('warn', 'claim_error', { slot: n, error: String(e) });
         await idle(Math.min(wait * 2, options.idleMaxMs));
         wait = Math.min(wait * 2, options.idleMaxMs);
@@ -59,11 +90,19 @@ export function startWorker(deps: JobDeps, options: WorkerOptions): WorkerHandle
       wait = options.idleMinMs;
       counts.claimed++;
       running.set(job.id, job);
+      slotStates[n].state = 'processing';
+      slotStates[n].jobStartedAt = Date.now();
       log('info', 'job_claimed', { slot: n, job: job.id, problem: job.problem_id, language: job.language });
       try {
-        counts[await processJob(deps, job)]++;
+        const outcome = await processJob(deps, job);
+        counts[outcome]++;
+        recent.push(outcome);
+        if (recent.length > 20) recent.shift();
       } finally {
         running.delete(job.id);
+        slotStates[n].state = 'idle';
+        slotStates[n].jobStartedAt = null;
+        slotStates[n].lastClaimAt = Date.now();
       }
     }
   }
@@ -72,6 +111,14 @@ export function startWorker(deps: JobDeps, options: WorkerOptions): WorkerHandle
   log('info', 'worker_started', { worker, concurrency: options.concurrency, perUser: options.perUser });
 
   return {
+    snapshot: () => ({
+      startedAt,
+      slots: slotStates.map((s) => ({ ...s })),
+      lastClaimOkAt,
+      claimErrors,
+      recent: [...recent],
+      counts: { ...counts },
+    }),
     inFlight: () => running.size,
     counts: () => ({ ...counts }),
     async stop(graceMs) {
