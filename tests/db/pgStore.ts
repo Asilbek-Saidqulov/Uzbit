@@ -17,5 +17,6 @@ export function pgQueueStore(pool: Pool): QueueStore {
         r.results ? JSON.stringify(r.results) : null, r.testSetHash ?? null, r.judgeInfo ? JSON.stringify(r.judgeInfo) : null,
       ]),
     release: (id, worker) => bool('select public.release_attempt($1, $2) as ok', [id, worker]),
+    retry: async (id, worker, info) => (await pool.query('select public.retry_attempt($1, $2, $3) as r', [id, worker, info.message])).rows[0].r,
   };
 }

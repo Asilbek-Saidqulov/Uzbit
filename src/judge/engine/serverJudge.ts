@@ -135,6 +135,11 @@ export interface ServerResult {
   /** One entry per test, including tests after the first failure. Empty when nothing could be judged. */
   tests?: TestOutcome[];
   limits?: AppliedLimits;
+  /**
+   * Only on an "unavailable" result: true when the cause was the judge (unreachable, busy, or failing inside), so trying
+   * the same submission again later can succeed. False or absent when it cannot (no tests, too many tests).
+   */
+  retryable?: boolean;
 }
 
 const firstLines = (text: string | undefined, n = 3) => (text ?? '').split('\n').slice(0, n).join('\n').trim();
@@ -181,7 +186,7 @@ export async function judgeOnServer(options: {
   } catch {
     results = null;
   }
-  if (!results || results.length !== total) return { ...unavailable('The judge service could not be reached. Try again in a moment.'), limits };
+  if (!results || results.length !== total) return { ...unavailable('The judge service could not be reached. Try again in a moment.'), limits, retryable: true };
 
   /** The verdict for one test and the message that goes with it. Hidden tests never explain themselves beyond their position. */
   const classify = (i: number): { verdict: Verdict; message: string; timeMs: number } => {
@@ -213,7 +218,7 @@ export async function judgeOnServer(options: {
 
   if (firstBad === -1) return { verdict: 'accepted', message: 'All tests passed.', passed: total, total, maxTimeMs, tests: outcomes, limits };
   const bad = classified[firstBad];
-  if (bad.verdict === 'unavailable') return { ...unavailable(bad.message), limits };
+  if (bad.verdict === 'unavailable') return { ...unavailable(bad.message), limits, retryable: true };
   return { verdict: bad.verdict, message: bad.message, passed: firstBad, total, maxTimeMs, tests: outcomes, limits };
 }
 

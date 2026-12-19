@@ -82,7 +82,9 @@ export function createHealthHandler(deps: HealthDeps): http.RequestListener {
           lastQueueCheckAgoS: snap.lastClaimOkAt === null ? null : Math.round((now() - snap.lastClaimOkAt) / 1000),
           recent: last,
           counts: snap.counts,
+          paused: snap.slots.filter((s) => s.state === 'paused').length,
         },
+        judge: snap.judge ?? null,
         queue: q,
       }));
     })().catch(() => send(res, 500, '{"status":"unhealthy"}'));

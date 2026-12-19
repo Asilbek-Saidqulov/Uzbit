@@ -19,7 +19,7 @@ function rig() {
     log: (level, event, fields = {}) => { lines.push({ level, event, fields }); },
     snapshot: (): WorkerSnapshot => ({
       startedAt: T0, slots: [{ state: 'idle', lastClaimAt: state.now - 500, jobStartedAt: null }],
-      lastClaimOkAt: state.lastOk, claimErrors: 0, recent: [], counts: { claimed: 0, judged: 0, failed: 0, lost: 0, unsaved: 0 },
+      lastClaimOkAt: state.lastOk, claimErrors: 0, recent: [], counts: { claimed: 0, judged: 0, failed: 0, retried: 0, lost: 0, unsaved: 0 },
     }),
   });
   return { state, lines, monitor, events: () => lines.map((l) => l.event) };
@@ -75,7 +75,7 @@ test('a failing stats call is survived', async () => {
   const monitor = createHealthMonitor({
     thresholds: DEFAULT_THRESHOLDS, now: () => T0 + 600_000, log: (_l, e) => { lines.push(e); },
     stats: async () => { throw new Error('boom'); },
-    snapshot: () => ({ startedAt: T0, slots: [], lastClaimOkAt: T0 + 599_000, claimErrors: 0, recent: [], counts: { claimed: 0, judged: 0, failed: 0, lost: 0, unsaved: 0 } }),
+    snapshot: () => ({ startedAt: T0, slots: [], lastClaimOkAt: T0 + 599_000, claimErrors: 0, recent: [], counts: { claimed: 0, judged: 0, failed: 0, retried: 0, lost: 0, unsaved: 0 } }),
   });
   assert.equal(await monitor(), 'degraded');
   assert.ok(!lines.includes('queue_stats'));

@@ -114,7 +114,7 @@ const job: ClaimedJob = { id: 'j', user_id: 'u', problem_id: 'ab-sum', language:
 function run(over: Partial<JobDeps> = {}, runBatch = async (jobs: { stdin: string }[]) => jobs.map((j) => okRes(answers.get(j.stdin) ?? 'WRONG'))) {
   const saved: Completion[] = [];
   const store: QueueStore = {
-    claim: async () => null, markChecking: async () => true, heartbeat: async () => true, release: async () => true,
+    claim: async () => null, markChecking: async () => true, heartbeat: async () => true, release: async () => true, retry: async () => 'requeued',
     complete: async (_id, _w, r) => { saved.push(r); return true; },
   };
   const deps: JobDeps = { store, hiddenTests: { forProblem: async () => hidden }, runBatch: runBatch as never, getProblem, languageIds: {}, worker: 'w1', heartbeatMs: 1000, log: silentLogger, sleep: async () => {}, ...over };
@@ -157,11 +157,10 @@ test('a wrong answer is saved with every test recorded, and no test data', async
   assert.ok(!text.includes('"30"') && !text.includes('10 20'), 'hidden test data must not be in what is saved');
 });
 
-test('an unavailable judge saves no per-test results', async () => {
+test('an unavailable judge saves no result at all (the job is handed back, so there is no verdict, per-test detail or hash)', async () => {
   const { outcome, saved } = await run({}, async () => null as never);
-  assert.equal(outcome, 'failed');
-  assert.equal(saved[0].results, undefined);
-  assert.equal(saved[0].testSetHash, undefined);
+  assert.equal(outcome, 'retried');
+  assert.equal(saved.length, 0);
 });
 
 /* ---------- rejudge command line ---------- */

@@ -16,7 +16,7 @@ function snap(over: Partial<WorkerSnapshot> & { nowS?: number } = {}): WorkerSna
     lastClaimOkAt: at(nowS - 1),
     claimErrors: 0,
     recent: ['judged', 'judged', 'failed', 'judged'],
-    counts: { claimed: 4, judged: 3, failed: 1, lost: 0, unsaved: 0 },
+    counts: { claimed: 4, judged: 3, failed: 1, retried: 0, lost: 0, unsaved: 0 },
   };
   const { nowS: _n, ...rest } = over;
   return { ...base, ...rest };
@@ -153,4 +153,73 @@ test('thresholds default when nothing is set, and can be overridden one by one',
 test('a malformed threshold is ignored, never turned into zero or NaN', () => {
   const t = thresholdsFromEnv({ HEALTH_MAX_JOB_MS: 'soon', HEALTH_FAILURE_RUN: '-3', HEALTH_STARTUP_GRACE_MS: '1.5', HEALTH_QUEUE_UNHEALTHY_S: '' });
   assert.deepEqual(t, DEFAULT_THRESHOLDS);
+});
+
+/* ---------- the judge: circuit breaker, paused slots, retried jobs ---------- */
+
+import type { BreakerSnapshot } from '../../server/judgeBreaker.ts';
+
+const breaker = (state: BreakerSnapshot['state'], openForS: number, nowS = 600): BreakerSnapshot => ({ state, openSince: at(nowS - openForS), failures: 0, lastReason: 'the judge answered HTTP 503', opened: 1, probes: 2 });
+const withBreaker = (b: BreakerSnapshot | null, over: Partial<WorkerSnapshot> = {}) => snap({ judge: { breaker: b, budget: null }, ...over });
+const pausedSlots = (nowS = 600): WorkerSnapshot['slots'] => [{ state: 'paused', lastClaimAt: at(nowS - 300), jobStartedAt: null }, { state: 'paused', lastClaimAt: at(nowS - 300), jobStartedAt: null }];
+
+test('a closed breaker, or no breaker, says nothing', () => {
+  assert.deepEqual(check(withBreaker(breaker('closed', 0)), stats()), { status: 'ok', reasons: [] });
+  assert.deepEqual(check(withBreaker(null), stats()), { status: 'ok', reasons: [] });
+});
+
+test('an open breaker is degraded at once, and says why and for how long', () => {
+  const r = check(withBreaker(breaker('open', 10)), stats());
+  assert.equal(r.status, 'degraded');
+  assert.match(r.reasons.join(' '), /judge is failing.*waiting for it to recover.*10s.*HTTP 503/);
+});
+
+test('an open breaker is unhealthy once it has been open longer than the limit', () => {
+  assert.equal(check(withBreaker(breaker('open', 119)), stats()).status, 'degraded');
+  const r = check(withBreaker(breaker('open', 121)), stats());
+  assert.equal(r.status, 'unhealthy');
+  assert.match(r.reasons.join(' '), /failing for 121s.*no submissions are being taken/);
+});
+
+test('a half-open breaker is degraded however long it has been, since the judge answered a probe', () => {
+  const r = check(withBreaker(breaker('half_open', 500)), stats());
+  assert.equal(r.status, 'degraded');
+  assert.match(r.reasons.join(' '), /testing whether it recovered/);
+});
+
+test('slots paused by the breaker are not reported as a dead queue or a dead loop', () => {
+  // Nobody has claimed for 300 s, which would be unhealthy twice over if the slots were merely idle.
+  const s = withBreaker(breaker('open', 30), { slots: pausedSlots(), lastClaimOkAt: at(300) });
+  const r = check(s, stats({ queued: 4, oldestQueuedAgeS: 20 }));
+  assert.equal(r.status, 'degraded', r.reasons.join(' | '));
+  assert.ok(r.reasons.every((x) => !/not been reachable|stopped asking/.test(x)), r.reasons.join(' | '));
+  // Control: the same silence on idle slots IS unhealthy.
+  const idle = snap({ slots: [{ state: 'idle', lastClaimAt: at(300), jobStartedAt: null }], lastClaimOkAt: at(300) });
+  assert.equal(check(idle, stats()).status, 'unhealthy');
+});
+
+test('one paused slot does not hide a database that nobody can reach', () => {
+  const s = snap({ slots: [{ state: 'paused', lastClaimAt: at(300), jobStartedAt: null }, { state: 'idle', lastClaimAt: at(1), jobStartedAt: null }], lastClaimOkAt: at(300), claimErrors: 30 });
+  assert.equal(check(s, null).status, 'unhealthy');
+});
+
+test('jobs handed back for a retry count as failing to judge, like failed ones', () => {
+  const five = check(snap({ recent: ['judged', 'retried', 'retried', 'failed', 'retried', 'retried'] }), stats());
+  assert.equal(five.status, 'unhealthy');
+  assert.match(five.reasons.join(' '), /last 5 submissions could not be judged/);
+  assert.equal(check(snap({ recent: ['retried', 'retried', 'retried', 'retried', 'judged'] }), stats()).status, 'degraded', 'a success breaks the run (not unhealthy), but 4 of the last 5 failing is still worth a warning');
+  assert.equal(check(snap({ recent: ['retried', 'retried', 'retried', 'judged', 'judged'] }), stats()).status, 'ok', '3 of 5 is not');
+  const half = check(snap({ recent: ['judged', 'retried', 'judged', 'retried', 'judged', 'retried', 'judged', 'retried', 'judged', 'retried'] }), stats());
+  assert.equal(half.status, 'degraded', 'half of the last 10');
+  const some = check(snap({ recent: ['judged', 'retried', 'judged', 'retried', 'judged', 'retried', 'judged', 'retried', 'judged', 'judged'] }), stats());
+  assert.equal(some.status, 'ok', '4 of 10 is under the line');
+});
+
+test('the judge-down limit can be set from the environment', async () => {
+  const { thresholdsFromEnv } = await import('../../server/health.ts');
+  assert.equal(thresholdsFromEnv({}).maxJudgeDownMs, 120_000);
+  assert.equal(thresholdsFromEnv({ HEALTH_MAX_JUDGE_DOWN_MS: '30000' }).maxJudgeDownMs, 30_000);
+  assert.equal(thresholdsFromEnv({ HEALTH_MAX_JUDGE_DOWN_MS: 'soon' }).maxJudgeDownMs, 120_000);
+  const r = evaluateHealth(withBreaker(breaker('open', 40)), stats(), at(600), thresholdsFromEnv({ HEALTH_MAX_JUDGE_DOWN_MS: '30000' }));
+  assert.equal(r.status, 'unhealthy');
 });

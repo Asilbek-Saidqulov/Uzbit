@@ -88,6 +88,7 @@ test('the worker functions cannot be called from a browser', { skip: SKIP_DB }, 
     `select public.heartbeat_lease('${id}', 'x')`,
     `select public.complete_attempt('${id}', 'x', 'judged', 'accepted', 3, 3, 1, '')`,
     `select public.release_attempt('${id}', 'x')`,
+    `select public.retry_attempt('${id}', 'x', 'm')`,
     `select public.mark_attempt_checking('${id}', 'x')`,
     `select public.enqueue_attempt('${u}', 'ab-sum', 'python', 'x', 'unavailable', 0, 3)`,
   ];

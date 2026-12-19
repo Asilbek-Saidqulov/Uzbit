@@ -23,6 +23,8 @@ export interface Thresholds {
   /** Degraded when the oldest waiting submission has waited this long, unhealthy at the second figure. */
   queueDegradedAgeS: number;
   queueUnhealthyAgeS: number;
+  /** Degraded as soon as the circuit breaker is open (the judge is failing); unhealthy once it has been open this long. */
+  maxJudgeDownMs: number;
 }
 
 export const DEFAULT_THRESHOLDS: Thresholds = {
@@ -33,6 +35,7 @@ export const DEFAULT_THRESHOLDS: Thresholds = {
   failureRun: 5,
   queueDegradedAgeS: 120,
   queueUnhealthyAgeS: 600,
+  maxJudgeDownMs: 120_000,
 };
 
 /** Overrides from the environment, for tuning without a code change. Anything missing or not a whole number keeps its default. */
@@ -47,10 +50,13 @@ export function thresholdsFromEnv(env: Record<string, string | undefined>): Thre
     failureRun: int(env.HEALTH_FAILURE_RUN, d.failureRun),
     queueDegradedAgeS: int(env.HEALTH_QUEUE_DEGRADED_S, d.queueDegradedAgeS),
     queueUnhealthyAgeS: int(env.HEALTH_QUEUE_UNHEALTHY_S, d.queueUnhealthyAgeS),
+    maxJudgeDownMs: int(env.HEALTH_MAX_JUDGE_DOWN_MS, d.maxJudgeDownMs),
   };
 }
 
 const secs = (ms: number) => Math.round(ms / 1000);
+/** A result that means "this could not be judged or saved": failed, unsaved, or handed back for another try. */
+const isFailure = (o: string | undefined) => o === 'failed' || o === 'unsaved' || o === 'retried';
 
 /**
  * Decides whether judging is healthy, from facts only.
@@ -66,7 +72,10 @@ export function evaluateHealth(snap: WorkerSnapshot, stats: QueueStats | null, n
   const uptime = now - snap.startedAt;
   const settled = uptime > t.startupGraceMs;
 
-  if (settled) {
+  // While the circuit breaker is open the slots stop claiming ON PURPOSE, so a quiet queue connection is expected then.
+  const claiming = snap.slots.length === 0 || snap.slots.some((s) => s.state !== 'paused');
+
+  if (settled && claiming) {
     const since = snap.lastClaimOkAt === null ? uptime : now - snap.lastClaimOkAt;
     if (since > t.maxNoClaimOkMs) {
       bad.push(snap.lastClaimOkAt === null
@@ -75,6 +84,14 @@ export function evaluateHealth(snap: WorkerSnapshot, stats: QueueStats | null, n
     } else if (snap.claimErrors >= 3) {
       warn.push(`The last ${snap.claimErrors} queue checks failed.`);
     }
+  }
+
+  const breaker = snap.judge?.breaker;
+  if (breaker && breaker.state !== 'closed' && breaker.openSince !== null) {
+    const down = now - breaker.openSince;
+    const why = breaker.lastReason ? ` Last problem: ${breaker.lastReason}.` : '';
+    if (breaker.state === 'open' && down > t.maxJudgeDownMs) bad.push(`The judge has been failing for ${secs(down)}s, so no submissions are being taken.${why}`);
+    else warn.push(`The judge is failing (${breaker.state === 'open' ? 'waiting for it to recover' : 'testing whether it recovered'}, ${secs(down)}s).${why}`);
   }
 
   snap.slots.forEach((s, i) => {
@@ -88,13 +105,13 @@ export function evaluateHealth(snap: WorkerSnapshot, stats: QueueStats | null, n
 
   let run = 0;
   for (let i = snap.recent.length - 1; i >= 0; i--) {
-    if (snap.recent[i] === 'failed' || snap.recent[i] === 'unsaved') run++;
+    if (isFailure(snap.recent[i])) run++;
     else break;
   }
   if (run >= t.failureRun) bad.push(`The last ${run} submissions could not be judged or saved. The judge or the database may be down.`);
   else {
     const last10 = snap.recent.slice(-10);
-    const failed = last10.filter((o) => o === 'failed' || o === 'unsaved').length;
+    const failed = last10.filter(isFailure).length;
     if (failed >= 4 && failed / last10.length >= 0.5) warn.push(`${failed} of the last ${last10.length} submissions could not be judged.`);
   }
 

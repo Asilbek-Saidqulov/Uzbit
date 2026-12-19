@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { getProblem } from '../../src/judge/data/problems.ts';
 import type { JudgeProblem, TestCase } from '../../src/judge/types.ts';
 import { TestsUnavailableError } from '../../server/hiddenTests.ts';
-import type { Judge0Runner } from '../../server/judge0Backend.ts';
+import { createJudge0Runner, JudgeRejected, type Judge0Runner } from '../../server/judge0Backend.ts';
+import { createRunBudget } from '../../server/runBudget.ts';
 import { silentLogger } from '../../server/log.ts';
 import { processJob, type JobDeps } from '../../server/processJob.ts';
 import type { ClaimedJob, Completion, QueueStore } from '../../server/queue.ts';
@@ -24,13 +25,14 @@ const correctJudge = (ms = 0): Judge0Runner => async (jobs, hooks) => {
 const job = (id = 'j1', patch: Partial<ClaimedJob> = {}): ClaimedJob => ({ id, user_id: 'u', problem_id: 'ab-sum', language: 'javascript', code: 'x', created_at: '', ...patch });
 
 function fakeStore(over: Partial<QueueStore> = {}) {
-  const calls = { completed: [] as { id: string; r: Completion }[], checking: 0, beats: 0, released: [] as string[] };
+  const calls = { completed: [] as { id: string; r: Completion }[], checking: 0, beats: 0, released: [] as string[], retried: [] as { id: string; message: string; total: number }[] };
   const store: QueueStore = {
     claim: async () => null,
     markChecking: async () => { calls.checking++; return true; },
     heartbeat: async () => { calls.beats++; return true; },
     complete: async (id, _w, r) => { calls.completed.push({ id, r }); return true; },
     release: async (id) => { calls.released.push(id); return true; },
+    retry: async (id, _w, info) => { calls.retried.push({ id, ...info }); return 'requeued'; },
     ...over,
   };
   return { store, calls };
@@ -88,12 +90,15 @@ test('missing hidden tests: nothing is judged and nothing counts', async () => {
   assert.deepEqual({ s: calls.completed[0].r.status, v: calls.completed[0].r.verdict }, { s: 'failed', v: 'unavailable' });
 });
 
-test('a judge that cannot be reached is saved as unavailable, never as a verdict', async () => {
+test('a judge that cannot be reached is handed back for a retry, never saved as a verdict', async () => {
   for (const runBatch of [async () => null, async () => { throw new Error('boom'); }] as Judge0Runner[]) {
     const { store, calls } = fakeStore();
-    assert.equal(await processJob(deps(store, { runBatch }), job()), 'failed');
-    assert.equal(calls.completed[0].r.status, 'failed');
-    assert.equal(calls.completed[0].r.verdict, 'unavailable');
+    assert.equal(await processJob(deps(store, { runBatch }), job()), 'retried');
+    assert.equal(calls.completed.length, 0, 'nothing is saved as a result');
+    assert.equal(calls.retried.length, 1);
+    assert.equal(calls.retried[0].id, 'j1');
+    assert.equal(calls.retried[0].total, problem.tests.length + hidden.length);
+    assert.match(calls.retried[0].message, /could not be reached/);
   }
 });
 
@@ -213,4 +218,71 @@ test('a job claimed just as the worker is told to stop goes back untouched', asy
   await stopped;
   assert.deepEqual(q.calls.released, ['q0'], 'handed back');
   assert.equal(q.done.length, 0, 'never judged');
+});
+
+
+/* ---------- busy or failing judge: handed back, counted, bounded ---------- */
+
+test('a judge that fails inside (every run ends in Internal Error) is retried too', async () => {
+  const { store, calls } = fakeStore();
+  const runBatch: Judge0Runner = async (jobs) => jobs.map(() => ({ status: { id: 13 }, stdout: '', stderr: '', compile_output: '', time: '0', exit_code: null }));
+  assert.equal(await processJob(deps(store, { runBatch }), job()), 'retried');
+  assert.equal(calls.completed.length, 0);
+  assert.equal(calls.retried.length, 1);
+});
+
+test('what the store says decides the outcome: requeued, out of retries, or no longer ours', async () => {
+  const runBatch: Judge0Runner = async () => null;
+  for (const [answer, outcome] of [['requeued', 'retried'], ['failed', 'failed'], ['lost', 'lost']] as const) {
+    const { store, calls } = fakeStore({ retry: async () => answer });
+    assert.equal(await processJob(deps(store, { runBatch }), job()), outcome, answer);
+    assert.equal(calls.completed.length, 0, 'a retry never saves a result itself');
+  }
+});
+
+test('a retry that cannot be saved is tried three times, then left to the lease; a blip on the way is survived', async () => {
+  let tries = 0;
+  const { store } = fakeStore({ retry: async () => { tries++; throw new Error('network'); } });
+  assert.equal(await processJob(deps(store, { runBatch: async () => null }), job()), 'unsaved');
+  assert.equal(tries, 3);
+
+  let n = 0;
+  const flaky = fakeStore({ retry: async () => { if (++n < 2) throw new Error('blip'); return 'requeued'; } });
+  assert.equal(await processJob(deps(flaky.store, { runBatch: async () => null }), job()), 'retried');
+  assert.equal(n, 2);
+});
+
+test('a request the judge refuses for good is failed at once, not retried', async () => {
+  const { store, calls } = fakeStore();
+  const runBatch: Judge0Runner = async () => { throw new JudgeRejected(422, 'language_id does not exist'); };
+  assert.equal(await processJob(deps(store, { runBatch }), job()), 'failed');
+  assert.equal(calls.retried.length, 0);
+  assert.match(calls.completed[0].r.message, /refused/);
+  assert.equal(calls.completed[0].r.verdict, 'unavailable');
+  assert.equal(calls.completed[0].r.total, problem.tests.length + hidden.length);
+});
+
+test('a problem that can never be judged (too many tests) is failed at once, not retried', async () => {
+  const many: TestCase[] = Array.from({ length: 25 }, (_, i) => ({ input: `${i} 1`, output: String(i + 1) }));
+  const { store, calls } = fakeStore();
+  assert.equal(await processJob(deps(store, { hiddenTests: { forProblem: async () => many } }), job()), 'failed');
+  assert.equal(calls.retried.length, 0);
+  assert.equal(calls.completed.length, 1);
+});
+
+test('a job taken away while it waits for room is dropped: nothing sent, nothing saved, nothing handed back', async () => {
+  let creates = 0;
+  const fetchImpl = (async () => { creates++; return new Response('[]', { status: 201 }); }) as typeof fetch;
+  const budget = createRunBudget(1);
+  const held = (await budget.acquire(1))!; // the judge is full
+  const runBatch = createJudge0Runner({ kind: 'self-hosted', baseUrl: 'http://j', headers: {}, pollIntervalMs: 1, deadlineMs: 50 }, { fetchImpl, budget });
+  const { store, calls } = fakeStore({ heartbeat: async () => false }); // the lease is gone at the first heartbeat
+  const keepAlive = setTimeout(() => {}, 5000); // the heartbeat timer is unref'd on purpose; this keeps the test process alive
+  const outcome = await processJob(deps(store, { runBatch, budget }), job());
+  clearTimeout(keepAlive);
+  assert.equal(outcome, 'lost');
+  assert.equal(creates, 0);
+  assert.deepEqual({ completed: calls.completed.length, retried: calls.retried.length }, { completed: 0, retried: 0 });
+  assert.equal(budget.stats().waiting, 0, 'it left the line');
+  held.release();
 });

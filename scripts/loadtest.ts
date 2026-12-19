@@ -27,6 +27,10 @@
  *   --workers N        worker processes (simulated in-process)     (1)
  *   --db-ms N          round trip added to each worker->DB call    (30)
  *   --pool N           database connections for the whole test     (20)
+ *   --max-runs N       runs one worker keeps at the judge at once  (64)  (same as JUDGE0_MAX_RUNS; 0 = no limit)
+ *   --breaker on|off   circuit breaker that pauses claims when the judge fails   (on)
+ *   --outage-at S      the fake Judge0 goes down S seconds after the start (off)
+ *   --outage-seconds N ...and stays down for N seconds             (0)
  *   --pollers on|off   simulate browsers polling for status        (on)
  *   --drain-seconds N  how long to wait for the queue to empty     (300)
  *   --slo N            sustained-phase p95 total time must be <= N seconds (15)
@@ -41,7 +45,7 @@ import { pgQueueStore } from '../tests/db/pgStore';
 import { getProblem } from '../src/judge/data/problems';
 import type { JudgeProblem } from '../src/judge/types';
 import { fromBase64, toBase64 } from '../src/judge/engine/proxyRules';
-import { createJudge0Runner } from '../server/judge0Backend';
+import { createJudgeGuard, guardSettingsFromEnv } from '../server/judgeGuard';
 import { silentLogger } from '../server/log';
 import type { QueueStore } from '../server/queue';
 import { startWorker } from '../server/worker';
@@ -79,6 +83,10 @@ const opt = {
   workers: Math.max(1, num('workers', 1)),
   dbMs: num('db-ms', 30),
   pool: Math.max(5, num('pool', 20)),
+  maxRuns: num('max-runs', 64),
+  breaker: (args.breaker ?? 'on') !== 'off',
+  outageAt: num('outage-at', 0),
+  outageSeconds: num('outage-seconds', 0),
   pollers: (args.pollers ?? 'on') !== 'off',
   drainSeconds: num('drain-seconds', 300),
   slo: num('slo', 15),
@@ -108,7 +116,9 @@ const sec = (ms: number) => (ms / 1000).toFixed(2).padStart(7);
 
 interface FakeJudge0 {
   fetchImpl: typeof fetch;
-  calls: { create: number; poll: number; runs: number };
+  calls: { create: number; poll: number; runs: number; refusedWhileDown: number };
+  /** While down, every request is answered HTTP 503, like a judge that is unreachable or overloaded. */
+  setDown(down: boolean): void;
 }
 
 /** Speaks Judge0's batch API (create + poll) with a fixed number of run slots, first come first served. */
@@ -118,8 +128,9 @@ function fakeJudge0(answers: Map<string, string>): FakeJudge0 {
   const acquire = () => (free > 0 ? (free--, Promise.resolve()) : new Promise<void>((r) => waiting.push(r)));
   const release = () => { const w = waiting.shift(); if (w) w(); else free++; };
   const rows = new Map<string, Record<string, unknown>>();
-  const calls = { create: 0, poll: 0, runs: 0 };
+  const calls = { create: 0, poll: 0, runs: 0, refusedWhileDown: 0 };
   let seq = 0;
+  let down = false;
 
   async function run(token: string, stdinB64: string) {
     await acquire();
@@ -136,6 +147,7 @@ function fakeJudge0(answers: Map<string, string>): FakeJudge0 {
 
   const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input));
+    if (down) { calls.refusedWhileDown++; return reply({ error: 'judge is down' }, 503); }
     if (init?.method === 'POST' && url.pathname === '/submissions/batch') {
       calls.create++;
       const body = JSON.parse(String(init.body)) as { submissions: { stdin: string }[] };
@@ -155,7 +167,7 @@ function fakeJudge0(answers: Map<string, string>): FakeJudge0 {
     return reply({ error: 'unknown route' }, 404);
   }) as typeof fetch;
 
-  return { fetchImpl, calls };
+  return { fetchImpl, calls, setDown: (d) => { down = d; } };
 }
 
 /* ------------------------------ the test ------------------------------ */
@@ -184,13 +196,16 @@ async function main() {
   for (let i = 0; i < opt.users; i++) userIds.push(await addUser(pool));
 
   const judge0 = fakeJudge0(answers);
-  const runBatch = createJudge0Runner(
+  // The same protection the real worker uses (run budget, circuit breaker, gentle polling), built by the same code.
+  const guard = createJudgeGuard(
     { baseUrl: 'http://fake-judge0', headers: {}, kind: 'self-hosted', pollIntervalMs: 400, deadlineMs: 20_000 },
-    { fetchImpl: judge0.fetchImpl }
+    guardSettingsFromEnv({ JUDGE0_MAX_RUNS: String(opt.maxRuns), JUDGE0_BREAKER: opt.breaker ? 'on' : 'off' }),
+    { log: silentLogger, languageId: 92, deps: { fetchImpl: judge0.fetchImpl } }
   );
+  const runBatch = guard.runBatch;
 
   const recs = new Map<string, Rec>();
-  const calls = { claimHit: 0, claimEmpty: 0, heartbeat: 0, markChecking: 0, complete: 0, release: 0 };
+  const calls = { claimHit: 0, claimEmpty: 0, heartbeat: 0, markChecking: 0, complete: 0, release: 0, retry: 0 };
   const T0 = now();
   const clock = () => now() - T0;
 
@@ -214,14 +229,28 @@ async function main() {
       return ok;
     },
     async release(id, w) { calls.release++; const ok = await inner.release(id, w); await sleep(opt.dbMs); return ok; },
+    async retry(id, w, info) {
+      calls.retry++;
+      const r = await inner.retry(id, w, info);
+      await sleep(opt.dbMs);
+      // 'requeued' means it will be judged again. 'failed' means its retries ran out: the person's submission is over.
+      const rec = recs.get(id);
+      if (r === 'failed' && rec) { rec.doneAt = clock(); rec.verdict = 'unavailable'; rec.outcome = 'failed'; }
+      return r;
+    },
   };
 
   const handles = Array.from({ length: opt.workers }, (_, i) =>
     startWorker(
-      { store, hiddenTests: { forProblem: async () => hidden }, runBatch, getProblem, languageIds: {}, worker: `load-w${i + 1}`, heartbeatMs: 30_000, log: silentLogger },
+      { store, hiddenTests: { forProblem: async () => hidden }, runBatch, breaker: guard.breaker, budget: guard.budget, getProblem, languageIds: {}, worker: `load-w${i + 1}`, heartbeatMs: 30_000, log: silentLogger },
       { concurrency: opt.concurrency, perUser: opt.perUser, idleMinMs: 250, idleMaxMs: 2_000 }
     )
   );
+
+  if (opt.outageSeconds > 0) {
+    setTimeout(() => { judge0.setDown(true); console.log(`  *** judge DOWN at t=${(clock() / 1000).toFixed(0)}s for ${opt.outageSeconds}s`); }, opt.outageAt * 1000).unref();
+    setTimeout(() => { judge0.setDown(false); console.log(`  *** judge back at t=${(clock() / 1000).toFixed(0)}s`); }, (opt.outageAt + opt.outageSeconds) * 1000).unref();
+  }
 
   // Simulated browser: polls for status the way the page does while its realtime channel works (2.5 s queued, 5 s running).
   const pollLatencies: number[] = [];
@@ -312,6 +341,9 @@ async function main() {
   sampling = false;
   await sampler;
   const stopped = await Promise.all(handles.map((h) => h.stop(5000)));
+  const breakerEnd = guard.breaker?.snapshot();
+  guard.breaker?.stop();
+  const budgetEnd = guard.budget?.stats();
 
   /* ------------------------------ report ------------------------------ */
 
@@ -327,6 +359,7 @@ async function main() {
   const verdicts = new Map<string, number>();
   for (const r of finished) verdicts.set(`${r.outcome}/${r.verdict}`, (verdicts.get(`${r.outcome}/${r.verdict}`) ?? 0) + 1);
   console.log(`Outcomes: ${[...verdicts].map(([k, v]) => `${k}=${v}`).join(', ') || 'none'}   (every one should be judged/accepted)`);
+  console.log(`Judge trouble: ${calls.retry} hand-backs for a retry (each one was judged later unless listed as failed above); breaker ${opt.breaker ? `opened ${breakerEnd?.opened ?? 0}x, ${breakerEnd?.probes ?? 0} probes` : 'off'}; fake judge refused ${judge0.calls.refusedWhileDown} requests while down; room still reserved at the end: ${budgetEnd?.inUse ?? 'n/a'}`);
 
   console.log('\nTimes in seconds (wait = in queue before a worker took it; judge = worker busy; total = what the person waits)');
   console.log('phase        arrived   p50 total  p95 total  p99 total  max total |  p95 wait  p95 judge | done/min in window');
@@ -349,8 +382,8 @@ async function main() {
   console.log(`\nQueue: peak waiting ${peakQueue}, peak running ${peakRunning}; ${drainSeconds === null ? `NOT empty after ${opt.drainSeconds}s` : `empty ${drainSeconds.toFixed(1)}s after the last arrival`}`);
 
   const secs = wall / 1000;
-  const dbCalls = calls.claimHit + calls.claimEmpty + calls.heartbeat + calls.markChecking + calls.complete + calls.release;
-  console.log(`\nWorker -> database calls: ${dbCalls} total = ${(dbCalls / secs).toFixed(1)}/s on average (${calls.claimHit} claims that got a job, ${calls.claimEmpty} empty claims, ${calls.markChecking} markChecking, ${calls.heartbeat} heartbeats, ${calls.complete} completes, ${calls.release} releases)`);
+  const dbCalls = calls.claimHit + calls.claimEmpty + calls.heartbeat + calls.markChecking + calls.complete + calls.release + calls.retry;
+  console.log(`\nWorker -> database calls: ${dbCalls} total = ${(dbCalls / secs).toFixed(1)}/s on average (${calls.claimHit} claims that got a job, ${calls.claimEmpty} empty claims, ${calls.markChecking} markChecking, ${calls.heartbeat} heartbeats, ${calls.complete} completes, ${calls.release} releases, ${calls.retry} retries)`);
   console.log(`Judge0 requests: ${judge0.calls.create} batch creates + ${judge0.calls.poll} batch polls = ${((judge0.calls.create + judge0.calls.poll) / Math.max(1, finished.length)).toFixed(1)} per submission (this is what a per-request plan such as RapidAPI bills); ${judge0.calls.runs} test runs`);
   if (opt.pollers) {
     const pl = percentiles(pollLatencies);

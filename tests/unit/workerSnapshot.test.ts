@@ -15,7 +15,7 @@ function setup(jobs: ClaimedJob[], over: { claim?: QueueStore['claim']; runBatch
   const queue = [...jobs];
   const store: QueueStore = {
     claim: over.claim ?? (async () => queue.shift() ?? null),
-    markChecking: async () => true, heartbeat: async () => true, release: async () => true, complete: async () => true,
+    markChecking: async () => true, heartbeat: async () => true, release: async () => true, complete: async () => true, retry: async () => 'requeued',
   };
   const deps: JobDeps = {
     store, worker: 'w', getProblem, languageIds: {}, heartbeatMs: 1000, log: silentLogger, sleep: async () => {},

@@ -223,7 +223,7 @@ export const JudgeWorkspace: React.FC = () => {
                       layoutId="jw-nav-rule"
                       aria-hidden="true"
                       transition={TRANSITION_LAYOUT}
-                      className="pointer-events-none absolute inset-x-0 bottom-[-1px] h-px bg-ink"
+                      className="pointer-events-none absolute inset-x-0 -bottom-px h-px bg-ink"
                     />
                   )}
                 </button>

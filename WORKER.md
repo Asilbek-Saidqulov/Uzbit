@@ -23,6 +23,13 @@ The new `api/submit.ts` does not judge, so **a worker must be running before it 
 3. **Deploy the API** (the new `api/submit.ts`). Submit a problem and watch the log show `job_claimed` then `job_done`.
 4. The old API's judging code is gone, so rolling back the API means rolling back to a version that judges itself; stop the worker first.
 
+Later migrations, each safe to run while the old code is live:
+
+- `0015_judgement_history.sql` (per-test history, rejudge), then redeploy the worker. A worker deployed *before* it still works; it only loses the extra detail.
+- `0016_queue_stats.sql` (the queue numbers in the health report), then redeploy.
+- `0017_enqueue_lock.sql`: closes a race in the per-person submission limit (40 simultaneous requests used to get 28 through a limit of 8 a minute). Run it as soon as you can; the API needs no redeploy.
+- `0018_retry_attempt.sql`: lets the worker hand a job back when the judge is busy or down. Run it, then redeploy the worker. A worker deployed *before* it still works, but behaves as it used to (saves the submission as unavailable).
+
 ## Running a worker
 
 ```
@@ -42,7 +49,13 @@ npm run worker
 | `WORKER_NAME` | host-pid | Shown in logs and stored on each job. |
 | `WORKER_GRACE_MS` | 20000 | On SIGTERM, how long to let running jobs finish before handing them back. |
 | `WORKER_HEARTBEAT_MS` | 30000 | How often a running job's 2 minute lease is extended. |
-| `JUDGE0_POLL_MS`, `JUDGE0_DEADLINE_MS` | 400, 20000 | How often to ask Judge0 for results, and when to give up. |
+| `JUDGE0_POLL_MS`, `JUDGE0_DEADLINE_MS` | 400, 20000 | How often to ask Judge0 for results at first, and when to give up on a batch (counted from when Judge0 accepted it). |
+| `JUDGE0_MAX_RUNS` | 64 | Most test runs this process keeps at Judge0 at once. `0` turns the limit off. With several workers, give each its share. See *Protecting the judge*. |
+| `JUDGE0_BREAKER` | on | `off` turns the circuit breaker off. |
+| `JUDGE0_BREAKER_FAILURES` | 3 | Failed batches in a row before the breaker opens. |
+| `JUDGE0_PROBE_MIN_MS`, `JUDGE0_PROBE_MAX_MS` | 1000, 30000 | Wait between checks of a failing judge; doubles up to the maximum. |
+| `JUDGE0_POLL_MAX_MS` | 2000 | Polling slows down to this while a batch takes long. |
+| `JUDGE0_ABANDON_HOLD_MS` | 30000 | How long the room of a batch we gave up on stays reserved (Judge0 may still be running it). |
 | `PORT` | 3000 | Where the health endpoint listens. Render sets this itself. |
 | `HEALTH_TOKEN` | none | Secret that unlocks the detailed health report (see Monitoring). Without it, only the status is shown. |
 | `HEALTH_*` | see Monitoring | Optional tuning of when the worker calls itself degraded or unhealthy. |
@@ -62,8 +75,8 @@ The worker serves its own health on `PORT`:
 
 What the three states mean:
 
-- **unhealthy** (503, needs a person): the database or its API has been unreachable for over a minute; a judging loop has stopped; one submission has been stuck over 5 minutes; the last 5 submissions all failed to judge or save; or a submission has waited over 10 minutes.
-- **degraded** (200, worth a look): the oldest submission has waited over 2 minutes; 4 or more of the last 10 failed; the last few queue checks failed; or queue numbers are unavailable (database unreachable, or migration `0016` not applied).
+- **unhealthy** (503, needs a person): the database or its API has been unreachable for over a minute; a judging loop has stopped; one submission has been stuck over 5 minutes; the last 5 submissions all failed to judge or save (a job handed back for a retry counts as one that could not be judged); a submission has waited over 10 minutes; or the judge has been failing for over 2 minutes (`HEALTH_MAX_JUDGE_DOWN_MS`) so no submissions are being taken.
+- **degraded** (200, worth a look): the judge is failing and the worker is waiting for it to recover (or testing that it has); the oldest submission has waited over 2 minutes; 4 or more of the last 10 failed or were handed back; the last few queue checks failed; or queue numbers are unavailable (database unreachable, or migration `0016` not applied).
 - **ok**: none of the above. A worker that has just started is not judged for its first 30 seconds. A big rejudge backlog never counts against it, since rejudges run last on purpose.
 
 ### Setting up UptimeRobot
@@ -89,7 +102,8 @@ What the three states mean:
 | Worker killed or machine lost | Its lease (2 min) runs out; the job returns to the queue with its place kept and is retried up to 3 times, then saved as unavailable. |
 | Worker told to stop (deploy, SIGTERM) | Running jobs get `WORKER_GRACE_MS` to finish; anything still running is handed back immediately, not counted as a retry. |
 | A slow worker wakes up after its job was given to another | Its writes are refused (the database checks who holds the job). It drops its result. |
-| Judge0 unreachable | The submission is saved as *unavailable*. It never counts toward rating, and the person can resubmit. |
+| Judge0 busy, slow, unreachable or failing inside | The submission goes back in the queue with its place kept and is tried again (up to 3 retries, the same limit as a dead worker). After 3 consecutive failed batches the worker stops taking new submissions until a probe shows the judge is back (see *Protecting the judge*). Only when a submission's own retries run out is it saved as *unavailable*, which never counts toward rating; the person can resubmit. |
+| Judge0 refuses a request for good (HTTP 400, 413 or 422) | Saved as *unavailable* at once: asking again cannot help. This does not count as a sick judge. |
 | A problem has no hidden tests | Nothing is judged. The API answers 503 and the worker saves *unavailable*. A solution is never accepted on examples alone. |
 
 ## How the browser follows a submission
@@ -122,13 +136,24 @@ npm run rejudge -- --attempt <submission-id> --yes
 - A person's old verdict and rating stay until the new result arrives. **If the rejudge cannot finish** (judge down, problem missing), the old result is put back untouched.
 - **A changed verdict changes the rating.** Accepted becoming Wrong answer takes the points away; the reverse gives them back.
 - While being rejudged, a submission shows as queued again for a moment.
-- Roll out in this order: run `0015_judgement_history.sql`, then redeploy the worker. A worker deployed *before* the migration still works (it falls back to the older save and only loses the extra detail).
 
 ## Fairness and capacity
 
 - One person can have at most `WORKER_PER_USER` jobs running. Someone with a long backlog does not delay everyone else.
 - `attempts.priority` (default 0, higher first) is there for contests; nothing sets it yet.
-- Capacity is roughly `workers x WORKER_CONCURRENCY / seconds per submission`.
+- Capacity is roughly `workers x WORKER_CONCURRENCY / seconds per submission`, **and never more than your Judge0 can run**. Raising `WORKER_CONCURRENCY` past what Judge0 can serve only makes people wait in the worker instead of the queue; see `LOADTEST.md` for the sizing rule.
+
+## Protecting the judge
+
+Three mechanisms keep a busy or failing Judge0 from turning into lost submissions. They are on by default; the variables above tune them.
+
+**Run budget** (`JUDGE0_MAX_RUNS`). Judge0 runs a fixed number of tests at a time and queues the rest. A submission is up to 20 runs. The worker keeps at most this many runs at Judge0, so a batch finishes inside the 20 s deadline. A submission that has to wait for room waits *before* it is sent (holding its place and its lease), so the deadline only measures time at Judge0. It is per process: with two workers, give each half. Look at `runs` in the `worker_stats` log line (`inUse`, `waiting`): if `waiting` is often above 0, your Judge0 is the limit.
+
+**Retry, not fail.** If Judge0 cannot be reached, answers an error, fails inside (every run ending in Judge0's "Internal Error"), or does not finish in time, the submission is handed back (`job_retry` in the log) and judged again. A batch that was sent and then abandoned keeps its room in the budget for `JUDGE0_ABANDON_HOLD_MS`, because Judge0 may still be running it.
+
+**Circuit breaker.** After `JUDGE0_BREAKER_FAILURES` failed batches in a row the worker stops claiming (`judge_breaker_opened`; slots show as `paused` in the health report). A tiny test program is sent to Judge0 at growing intervals (1 s, 2 s, 4 s ... up to 30 s); when it comes back normally the worker resumes (`judge_breaker_half_open`), and the first real batch that succeeds closes the breaker (`judge_breaker_closed`). A failure straight after resuming opens it again at once. Submissions wait in the queue meanwhile, with their places kept, and the health report goes `degraded`, then `unhealthy` after 2 minutes. An outage costs people waiting time; it does not cost them submissions.
+
+If the breaker ever stays open although Judge0 works (check `judge_breaker_probe_failed` lines and the `lastReason` in the detailed health report), set `JUDGE0_BREAKER=off` and redeploy. The worker then still hands jobs back and retries them, but without pausing in between.
 
 ## Tests
 

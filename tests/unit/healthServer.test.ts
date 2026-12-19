@@ -13,7 +13,7 @@ const calm: QueueStats = { queued: 1, running: 1, rejudgeBacklog: 0, oldestQueue
 const healthy = (now: number): WorkerSnapshot => ({
   startedAt: now - 600_000,
   slots: [{ state: 'idle', lastClaimAt: now - 500, jobStartedAt: null }, { state: 'processing', lastClaimAt: now - 5000, jobStartedAt: now - 2000 }],
-  lastClaimOkAt: now - 500, claimErrors: 0, recent: ['judged', 'judged'], counts: { claimed: 2, judged: 2, failed: 0, lost: 0, unsaved: 0 },
+  lastClaimOkAt: now - 500, claimErrors: 0, recent: ['judged', 'judged'], counts: { claimed: 2, judged: 2, failed: 0, retried: 0, lost: 0, unsaved: 0 },
 });
 const broken = (now: number): WorkerSnapshot => ({ ...healthy(now), lastClaimOkAt: now - 300_000, claimErrors: 90 });
 
@@ -155,4 +155,29 @@ test('a database that throws is handled the same way', async () => {
   const res = await get('/healthz');
   assert.equal(res.status, 200);
   assert.equal(await res.text(), '{"status":"degraded"}');
+});
+
+/* ---------- the judge's side ---------- */
+
+const judgeDown = (now: number): WorkerSnapshot => ({
+  ...healthy(now),
+  slots: [{ state: 'paused', lastClaimAt: now - 40_000, jobStartedAt: null }, { state: 'paused', lastClaimAt: now - 40_000, jobStartedAt: null }],
+  judge: { breaker: { state: 'open', openSince: now - 20_000, failures: 0, lastReason: 'the judge answered HTTP 503', opened: 1, probes: 3 }, budget: { capacity: 64, inUse: 0, waiting: 0 } },
+});
+
+test('with the token the report shows the breaker, the run budget and how many slots are paused', async () => {
+  const { get } = await serve({ token: 'tok-123', snap: judgeDown });
+  const res = await get('/healthz?token=tok-123');
+  assert.equal(res.status, 200, 'degraded is still HTTP 200');
+  const body = await res.json();
+  assert.equal(body.status, 'degraded');
+  assert.equal(body.judge.breaker.state, 'open');
+  assert.equal(body.judge.budget.capacity, 64);
+  assert.equal(body.worker.paused, 2);
+});
+
+test('without the token the breaker reason is not revealed', async () => {
+  const { get } = await serve({ token: 'tok-123', snap: judgeDown });
+  const text = await (await get('/healthz')).text();
+  assert.equal(text, '{"status":"degraded"}');
 });
