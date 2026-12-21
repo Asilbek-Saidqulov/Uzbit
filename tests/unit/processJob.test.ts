@@ -286,3 +286,33 @@ test('a job taken away while it waits for room is dropped: nothing sent, nothing
   assert.equal(budget.stats().waiting, 0, 'it left the line');
   held.release();
 });
+
+/* ---------- problems from the catalog ---------- */
+
+test('the version of the problem a verdict was judged against is saved with it; the built-in fallback saves none', async () => {
+  const outputs = new Map([...problem.tests, ...hidden].map((t) => [t.input, t.output]));
+  const runBatch: Judge0Runner = async (jobs) => jobs.map((j) => ({ status: { id: 3 }, stdout: outputs.get(j.stdin) ?? '', stderr: '', compile_output: '', time: '0.01', exit_code: 0 }));
+
+  const fromCatalog = fakeStore();
+  assert.equal(await processJob(deps(fromCatalog.store, { runBatch, getProblem: async () => ({ ...problem, version: 4 }) }), job()), 'judged');
+  assert.equal(fromCatalog.calls.completed[0].r.judgeInfo?.problemVersion, 4);
+
+  const builtIn = fakeStore();
+  assert.equal(await processJob(deps(builtIn.store, { runBatch, getProblem: () => problem }), job()), 'judged');
+  assert.equal(builtIn.calls.completed[0].r.judgeInfo?.problemVersion, null);
+});
+
+test('an asynchronous lookup that finds nothing fails the job at once: it can never be judged', async () => {
+  const { store, calls } = fakeStore();
+  assert.equal(await processJob(deps(store, { getProblem: async () => undefined }), job()), 'failed');
+  assert.equal(calls.retried.length, 0);
+  assert.match(calls.completed[0].r.message, /Unsupported problem/);
+});
+
+test('a lookup that throws is not the person\'s fault: the job is handed back for a retry', async () => {
+  const { store, calls } = fakeStore();
+  assert.equal(await processJob(deps(store, { getProblem: async () => { throw new Error('boom'); } }), job()), 'retried');
+  assert.equal(calls.completed.length, 0);
+  assert.equal(calls.retried.length, 1);
+  assert.match(calls.retried[0].message, /could not be loaded/);
+});

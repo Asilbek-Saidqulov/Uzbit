@@ -14,7 +14,8 @@ export interface JobDeps {
   store: QueueStore;
   hiddenTests: Pick<HiddenTestsLoader, 'forProblem'>;
   runBatch: Judge0Runner;
-  getProblem: (id: string) => JudgeProblem | undefined;
+  /** Finds a problem. May be asynchronous (the problem catalog reads the database). Undefined means it cannot be judged. */
+  getProblem: (id: string) => JudgeProblem | undefined | Promise<JudgeProblem | undefined>;
   languageIds: Partial<Record<string, number>>;
   worker: string;
   /** Facts about the judge (backend, version, build) saved with every result. Best effort: failure never blocks judging. */
@@ -72,7 +73,14 @@ export async function processJob(deps: JobDeps, job: ClaimedJob): Promise<JobOut
 
   async function compute(): Promise<Computed> {
     const save = (completion: Completion): Computed => ({ kind: 'save', completion });
-    const problem = deps.getProblem(job.problem_id);
+    let problem: JudgeProblem | undefined;
+    try {
+      problem = await deps.getProblem(job.problem_id);
+    } catch (e) {
+      // The lookup itself failed (the catalog never throws, so this is a bug or something unexpected). Not the person's fault: try again.
+      log('error', 'problem_lookup_failed', { job: job.id, problem: job.problem_id, error: String(e) });
+      return { kind: 'retry', message: 'The problem could not be loaded right now. Try again in a moment.', total: 0 };
+    }
     const languageId = languageIdFor(job.language as Language, deps.languageIds);
     if (!problem || !languageId) return save(failed('Unsupported problem or language.'));
 
@@ -132,7 +140,8 @@ export async function processJob(deps: JobDeps, job: ClaimedJob): Promise<JobOut
       message: result.message,
       results: result.tests,
       testSetHash: testSetHash(allTests),
-      judgeInfo: { ...base, languageId, language: job.language, compare: (problem.compare ?? defaultPolicy(problem.mode)).kind, limits: result.limits },
+      // problemVersion says which published version of the problem this was judged against; null means the built-in fallback.
+      judgeInfo: { ...base, languageId, language: job.language, problemVersion: problem.version ?? null, compare: (problem.compare ?? defaultPolicy(problem.mode)).kind, limits: result.limits },
     });
   }
 

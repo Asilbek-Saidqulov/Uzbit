@@ -8,7 +8,8 @@
  * Judge protection (run budget, circuit breaker, polling): JUDGE0_MAX_RUNS and friends, see server/judgeGuard.ts.
  */
 import { hostname } from 'node:os';
-import { getProblem } from '../src/judge/data/problems';
+import { createProblemCatalog } from '../src/judge/catalog/problemCatalog';
+import { PROBLEMS } from '../src/judge/data/problems';
 import { languageIdFor } from '../src/judge/engine/serverJudge';
 import { judge0ConfigFromEnv, languageIdsFromEnv, supabaseFromEnv } from './config';
 import { createHiddenTestsLoader } from './hiddenTests';
@@ -19,6 +20,7 @@ import { createJudgeGuard, guardSettingsFromEnv } from './judgeGuard';
 import { createJudgeInfo } from './judgeInfo';
 import { consoleLogger as log } from './log';
 import { restQueueStats } from './queueStats';
+import { restCatalogSource } from './catalogSource';
 import { restQueueStore } from './queue';
 import { createRest } from './supabaseRest';
 import { startWorker } from './worker';
@@ -47,6 +49,9 @@ log('info', 'judge_guard', {
   pollMaxMs: guardSettings.pollMaxMs,
 });
 
+// Problems come from the database; the built-in ones are the fallback (see src/judge/catalog/problemCatalog.ts).
+const catalog = createProblemCatalog({ source: restCatalogSource(rest), fallback: PROBLEMS, log });
+
 const handle = startWorker(
   {
     store: restQueueStore(rest),
@@ -54,7 +59,7 @@ const handle = startWorker(
     runBatch: guard.runBatch,
     breaker: guard.breaker,
     budget: guard.budget,
-    getProblem,
+    getProblem: (id) => catalog.get(id),
     languageIds,
     worker,
     judgeInfo: createJudgeInfo(judge, { worker, env }),

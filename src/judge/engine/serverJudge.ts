@@ -237,13 +237,16 @@ export type SubmitCheck =
   | { ok: false; error: 'bad_request' | 'unsupported_language'; message: string };
 
 /** Validates a parsed request body and finds the problem. Anything that is not exactly right is refused. */
-export function checkSubmitRequest(body: unknown, getProblem: (id: string) => JudgeProblem | undefined): SubmitCheck {
+export async function checkSubmitRequest(
+  body: unknown,
+  getProblem: (id: string) => JudgeProblem | undefined | Promise<JudgeProblem | undefined>
+): Promise<SubmitCheck> {
   const bad = (message: string): SubmitCheck => ({ ok: false, error: 'bad_request', message });
   if (!body || typeof body !== 'object' || Array.isArray(body)) return bad('Body must be a JSON object.');
   const b = body as Record<string, unknown>;
 
   if (typeof b.problemId !== 'string') return bad('problemId is required.');
-  const problem = getProblem(b.problemId);
+  const problem = await getProblem(b.problemId);
   if (!problem) return bad('Unknown problem.');
 
   if (typeof b.language !== 'string') return bad('language is required.');

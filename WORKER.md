@@ -29,6 +29,7 @@ Later migrations, each safe to run while the old code is live:
 - `0016_queue_stats.sql` (the queue numbers in the health report), then redeploy.
 - `0017_enqueue_lock.sql`: closes a race in the per-person submission limit (40 simultaneous requests used to get 28 through a limit of 8 a minute). Run it as soon as you can; the API needs no redeploy.
 - `0018_retry_attempt.sql`: lets the worker hand a job back when the judge is busy or down. Run it, then redeploy the worker. A worker deployed *before* it still works, but behaves as it used to (saves the submission as unavailable).
+- `0019_problem_catalog.sql` and `0020_seed_problems.sql`: problems move into the database (see `PROBLEMS.md`). Run both, then deploy the API and redeploy the worker. A worker deployed before them still works, using the built-in problems.
 
 ## Running a worker
 

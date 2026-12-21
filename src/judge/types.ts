@@ -52,6 +52,11 @@ export interface JudgeProblem {
   languages: Language[];
   starters: Partial<Record<Language, string>>;
   tests: TestCase[];
+  /**
+   * The published version this came from, when it came from the problem catalog (the database). Absent for the built-in
+   * problems in src/judge/data/problems.ts, which are only a fallback.
+   */
+  version?: number;
 }
 
 export type RawKind = 'ok' | 'runtime' | 'compile' | 'timeout' | 'memory' | 'unavailable';

@@ -16,7 +16,8 @@
     "test:db": "tsx --test \"tests/db/*.test.ts\"",
     "worker": "tsx --env-file-if-exists=.env.local --env-file-if-exists=.env server/main.ts",
     "rejudge": "tsx scripts/rejudge.ts",
-    "loadtest": "tsx scripts/loadtest.ts"
+    "loadtest": "tsx scripts/loadtest.ts",
+    "seed:problems": "tsx scripts/gen-problem-seed.ts"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",

@@ -3,8 +3,10 @@
 // Accepts rated submissions and reports their status. It does NOT judge: judging happens in the worker (server/main.ts),
 // which takes jobs off the queue. That keeps this function fast, cheap, and independent of how many people are waiting.
 
-import { getProblem } from '../src/judge/data/problems';
+import { createProblemCatalog, type ProblemCatalog } from '../src/judge/catalog/problemCatalog';
+import { PROBLEMS } from '../src/judge/data/problems';
 import { checkSubmitRequest, languageIdFor } from '../src/judge/engine/serverJudge';
+import { restCatalogSource } from '../server/catalogSource';
 import { languageIdsFromEnv, supabaseFromEnv } from '../server/config';
 import { TestsUnavailableError, createHiddenTestsLoader } from '../server/hiddenTests';
 import { createRest } from '../server/supabaseRest';
@@ -47,6 +49,23 @@ async function queuePositionFor(env: Env, queueSeq: number): Promise<number> {
   const res = await fetch(url, { method: 'HEAD', headers: { ...serviceHeaders(env.serviceKey), Prefer: 'count=exact' } });
   const total = /\/(\d+)$/.exec(res.headers.get('content-range') ?? '')?.[1];
   return total ? Math.max(1, Number(total)) : 1;
+}
+
+// One catalog per function instance, so its short-lived cache is shared by the requests that instance serves.
+let catalog: { key: string; value: ProblemCatalog } | null = null;
+function catalogFor(env: Env): ProblemCatalog {
+  const key = `${env.supabaseUrl}|${env.serviceKey}`;
+  if (!catalog || catalog.key !== key) {
+    catalog = {
+      key,
+      value: createProblemCatalog({
+        source: restCatalogSource(createRest(env.supabaseUrl, env.serviceKey)),
+        fallback: PROBLEMS,
+        log: (level, event, fields) => console[level === 'info' ? 'log' : level](JSON.stringify({ level, event, ...fields })),
+      }),
+    };
+  }
+  return catalog.value;
 }
 
 const STATUS_FIELDS = 'id,user_id,status,verdict,passed,total,max_time_ms,message,created_at,queue_seq';
@@ -101,7 +120,7 @@ export default async function handler(request: Request): Promise<Response> {
   } catch {
     return fail(400, 'bad_request', 'Body must be JSON.');
   }
-  const checked = checkSubmitRequest(body, getProblem);
+  const checked = await checkSubmitRequest(body, (id) => catalogFor(env).get(id));
   if (!checked.ok) return fail(checked.error === 'unsupported_language' ? 422 : 400, checked.error, checked.message);
   const { problem } = checked;
   const { language, code } = checked.value;

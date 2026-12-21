@@ -162,13 +162,13 @@ test('language ids and CPU limits', () => {
 
 /* ---------- the request ---------- */
 
-test('a valid request finds its problem', () => {
-  const r = checkSubmitRequest({ problemId: 'ab-sum', language: 'cpp', code: 'int main(){}' }, getProblem);
+test('a valid request finds its problem', async () => {
+  const r = await checkSubmitRequest({ problemId: 'ab-sum', language: 'cpp', code: 'int main(){}' }, getProblem);
   assert.equal(r.ok, true);
   if (r.ok) assert.equal(r.problem.id, 'ab-sum');
 });
 
-test('bad requests are refused with the right reason', () => {
+test('bad requests are refused with the right reason', async () => {
   const code = 'x = 1';
   const cases: [unknown, string][] = [
     [null, 'bad_request'],
@@ -183,7 +183,7 @@ test('bad requests are refused with the right reason', () => {
     [{ problemId: 'ab-sum', language: 'typescript', code }, 'unsupported_language'],
   ];
   for (const [body, error] of cases) {
-    const r = checkSubmitRequest(body, getProblem);
+    const r = await checkSubmitRequest(body, getProblem);
     assert.equal(r.ok, false, JSON.stringify(body)?.slice(0, 60));
     if (!r.ok) assert.equal(r.error, error, JSON.stringify(body)?.slice(0, 60));
   }
