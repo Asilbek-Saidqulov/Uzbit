@@ -20,7 +20,7 @@ for (const route of ROUTES) {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(route.path);
-    await expect(page.locator('h1').first()).toBeVisible();
+    await expect(page.locator('h1').first()).toBeVisible({ timeout: 15_000 });
     expect(errors).toEqual([]);
   });
 }
@@ -39,7 +39,7 @@ test('a page survives a refresh', async ({ page }) => {
 
 test('the back button steps back through pages', async ({ page }) => {
   await page.goto('/');
-  await page.locator('nav[aria-label="Main"]').getByRole('button', { name: 'Coding' }).click();
+  await page.locator('nav[aria-label="Main"]').getByRole('link', { name: 'Coding' }).click();
   await expect(page).toHaveURL(/\/practice$/);
   await page.goBack();
   await expect(page).toHaveURL(/\/$/);

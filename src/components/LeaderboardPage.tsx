@@ -13,6 +13,7 @@ import { PAGE_PATHS, profilePath } from '../lib/routes';
 import { TIERS, tierFor } from '../lib/scoring';
 import { fetchLeaderboard, type LeaderboardResult } from '../lib/sync/leaderboard';
 import { TRANSITION_LAYOUT } from '../ui/motion';
+import { gsap, useGSAP } from '../ui/gsap';
 import { Reveal } from '../ui/Reveal';
 import { SplitReveal } from '../ui/SplitReveal';
 import { StatePanel } from './StatePanel';
@@ -330,6 +331,7 @@ export const LeaderboardPage: React.FC = () => {
   const [highlightedUser, setHighlightedUser] = useState<string | null>(null);
   const [hoveredPodiumUser, setHoveredPodiumUser] = useState<string | null>(null);
   const rowRefs = useRef<Map<string, HTMLLIElement>>(new Map());
+  const podiumRef = useRef<HTMLElement>(null);
 
   const [state, setState] = useState<LeaderboardResult | { status: 'loading' }>(() =>
     configured ? { status: 'loading' } : { status: 'unconfigured' }
@@ -404,6 +406,22 @@ export const LeaderboardPage: React.FC = () => {
       setHighlightedUser(viewerUsername);
     });
   };
+
+  useGSAP(
+    () => {
+      if (state.status !== 'ready' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const slots = podiumRef.current?.querySelectorAll('article');
+      if (!slots?.length) return;
+      gsap.from(slots, {
+        y: 24,
+        duration: 0.75,
+        stagger: 0.08,
+        ease: 'pressProof',
+        clearProps: 'transform',
+      });
+    },
+    { scope: podiumRef, dependencies: [state.status, sortBy] },
+  );
 
   const renderLeftRail = () => {
     if (viewerOnPodium && viewerUsername) {
@@ -605,6 +623,22 @@ export const LeaderboardPage: React.FC = () => {
         </div>
       </header>
 
+      {/* Upcoming Rated Round Strip */}
+      <div className="flex flex-wrap items-center justify-between gap-4 border-y border-line bg-panel/45 px-5 py-4">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+          <span className="label flex items-center gap-2 !text-accent">
+            <span className="h-1.5 w-1.5 bg-accent" aria-hidden="true" />
+            Upcoming · Uzbit Open #01
+          </span>
+          <span className="text-[0.9rem] text-muted">
+            120-minute rated coding round · 5 problems · verified server judging
+          </span>
+        </div>
+        <Link to={PAGE_PATHS.code} className="label link shrink-0 !text-ink">
+          Warm up in Arena →
+        </Link>
+      </div>
+
       {/* Unconfigured (local-only mode) */}
       {state.status === 'unconfigured' && (
         <div className="border-t border-ink pt-10">
@@ -692,6 +726,7 @@ export const LeaderboardPage: React.FC = () => {
       {state.status === 'ready' && state.entries.length > 0 && (
         <>
           <section
+            ref={podiumRef}
             aria-label="Top three learners"
             className="snow-ledge grid border-y border-ink divide-y divide-line lg:grid-cols-3 lg:items-end lg:divide-x lg:divide-y-0"
           >

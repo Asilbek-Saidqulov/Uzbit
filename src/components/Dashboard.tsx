@@ -98,9 +98,56 @@ export const Dashboard: React.FC = () => {
         </aside>
       )}
 
-      {/* What to do next: two columns, one hairline between them */}
+      {/* Coding & Contest Command Strip */}
+      <aside className="-mt-6 flex flex-wrap items-center justify-between gap-4 border-y border-line bg-panel/40 px-5 py-3.5" aria-label="Arena status">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+          <span className="label flex items-center gap-2 !text-accent">
+            <span className="h-1.5 w-1.5 bg-accent" aria-hidden="true" />
+            Coding Arena · {PROBLEMS.length} Problems
+          </span>
+          <span className="text-[0.9rem] text-muted">
+            Next rated window: Uzbit Open #01 (5 challenges · 120 min)
+          </span>
+        </div>
+        <div className="flex items-center gap-4">
+          <Link to={PAGE_PATHS.leaderboard} className="label link !text-ink">
+            Standings
+          </Link>
+          <Link to={PAGE_PATHS.code} className="label link !text-accent">
+            Open Arena →
+          </Link>
+        </div>
+      </aside>
+
+      {/* What to do next: coding and learning side by side */}
       <section aria-label="Continue" className="snow-ledge grid border-y border-ink md:grid-cols-2">
         <div className="flex flex-col justify-between gap-10 py-8 md:pr-10">
+          <div className="flex flex-col gap-4">
+            <span className="label">{recommendation?.reason === 'resume' ? 'Pick up where you left off' : 'Next coding problem'}</span>
+            {recommendation ? (
+              <>
+                <h2 className="display text-[clamp(2rem,3.4vw,2.8rem)]">{recommendation.problem.title}</h2>
+                <p className="label">
+                  {recommendation.problem.difficulty} · <span className="normal-case tracking-normal">{recommendation.problem.tags.slice(0, 2).join(', ')}</span>
+                </p>
+              </>
+            ) : (
+              <h2 className="display text-[clamp(2rem,3.4vw,2.8rem)]">Every problem solved. Impressive.</h2>
+            )}
+          </div>
+          {recommendation ? (
+            <Link to={`${PAGE_PATHS.code}?problem=${recommendation.problem.id}`} className="btn btn-primary self-start">
+              {recommendation.reason === 'resume' ? 'Resume problem' : 'Open problem'}
+              <span aria-hidden="true" className="btn-arrow">→</span>
+            </Link>
+          ) : (
+            <Link to={PAGE_PATHS.code} className="btn btn-primary self-start">
+              Browse problems
+            </Link>
+          )}
+        </div>
+
+        <div className="flex flex-col justify-between gap-10 border-t border-line py-8 md:border-l md:border-t-0 md:pl-10">
           <div className="flex flex-col gap-4">
             <span className="label">{isNew ? 'Start here' : 'Next lesson'}</span>
             {nextLesson ? (
@@ -115,39 +162,13 @@ export const Dashboard: React.FC = () => {
             )}
           </div>
           {nextLesson ? (
-            <Link to={lessonPath(nextLesson.trackId, nextLesson.slug)} className="btn btn-primary self-start">
+            <Link to={lessonPath(nextLesson.trackId, nextLesson.slug)} className="btn btn-secondary self-start">
               {isNew ? 'Start lesson' : 'Continue'}
               <span aria-hidden="true" className="btn-arrow">→</span>
             </Link>
           ) : (
             <Link to={PAGE_PATHS.curriculum} className="btn btn-secondary self-start">
               Review lessons
-            </Link>
-          )}
-        </div>
-
-        <div className="flex flex-col justify-between gap-10 border-t border-line py-8 md:border-l md:border-t-0 md:pl-10">
-          <div className="flex flex-col gap-4">
-            <span className="label">{recommendation?.reason === 'resume' ? 'Pick up where you left off' : 'Next problem'}</span>
-            {recommendation ? (
-              <>
-                <h2 className="display text-[clamp(2rem,3.4vw,2.8rem)]">{recommendation.problem.title}</h2>
-                <p className="label">
-                  {recommendation.problem.difficulty} · <span className="normal-case tracking-normal">{recommendation.problem.tags.slice(0, 2).join(', ')}</span>
-                </p>
-              </>
-            ) : (
-              <h2 className="display text-[clamp(2rem,3.4vw,2.8rem)]">Every problem solved. Impressive.</h2>
-            )}
-          </div>
-          {recommendation ? (
-            <Link to={`${PAGE_PATHS.code}?problem=${recommendation.problem.id}`} className="btn btn-secondary self-start">
-              {recommendation.reason === 'resume' ? 'Resume' : 'Open problem'}
-              <span aria-hidden="true" className="btn-arrow">→</span>
-            </Link>
-          ) : (
-            <Link to={PAGE_PATHS.code} className="btn btn-secondary self-start">
-              Browse problems
             </Link>
           )}
         </div>

@@ -1,9 +1,9 @@
-import React, { useState, useMemo } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
 import { KaTeX } from './KaTeX.tsx';
 import { StatePanel } from './StatePanel.tsx';
 import { PageHead } from './PageHead.tsx';
-import { Reveal } from '../ui/Reveal.tsx';
+import { gsap, useGSAP } from '../ui/gsap.ts';
 import { EASE_EXIT, EASE_PROOF, TRANSITION_LAYOUT } from '../ui/motion.ts';
 
 export interface FormulaItem {
@@ -164,6 +164,23 @@ export const FormulaReference: React.FC<FormulaReferenceProps> = ({ onPlotInGrap
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
+
+  useGSAP(
+    () => {
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const cards = gridRef.current?.querySelectorAll('article');
+      if (!cards?.length) return;
+      gsap.from(cards, {
+        y: 16,
+        duration: 0.55,
+        stagger: 0.035,
+        ease: 'pressProof',
+        clearProps: 'transform',
+      });
+    },
+    { scope: gridRef, dependencies: [selectedCategory] },
+  );
 
   const filteredFormulas = useMemo(() => {
     return FORMULAS_DATA.filter((item) => {
@@ -260,17 +277,16 @@ export const FormulaReference: React.FC<FormulaReferenceProps> = ({ onPlotInGrap
           </motion.div>
         ) : (
           <motion.div
+            ref={gridRef}
             key={selectedCategory}
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0, transition: { duration: 0.34, ease: EASE_PROOF } }}
             exit={{ opacity: 0, y: -4, transition: { duration: 0.15, ease: EASE_EXIT } }}
             className="grid gap-x-14 md:grid-cols-2"
           >
-            {filteredFormulas.map((item, i) => (
-              <Reveal
-                as="article"
+            {filteredFormulas.map((item) => (
+              <article
                 key={item.id}
-                index={i % 2}
                 className="group flex min-w-0 flex-col justify-between gap-6 border-t border-line py-8 transition-colors duration-500 ease-[var(--ease)] hover:border-ink/45"
               >
                 <div className="flex min-w-0 flex-col gap-5">
@@ -304,7 +320,7 @@ export const FormulaReference: React.FC<FormulaReferenceProps> = ({ onPlotInGrap
                     Plot in the grapher <span aria-hidden="true" className="btn-arrow btn-arrow-diag">↗</span>
                   </button>
                 )}
-              </Reveal>
+              </article>
             ))}
           </motion.div>
         )}

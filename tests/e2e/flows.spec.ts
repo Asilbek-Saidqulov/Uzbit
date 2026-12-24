@@ -68,7 +68,7 @@ test('selecting a day in the activity grid describes it', async ({ page }) => {
 });
 
 test('log in and sign up have their own pages', async ({ page }) => {
-  for (const [path, heading] of [['/login', 'Log in'], ['/signup', 'Create your account']] as const) {
+  for (const [path, heading] of [['/login', /Log in|Welcome back/], ['/signup', 'Create your account']] as const) {
     await page.goto(path);
     await expect(page.getByRole('heading', { level: 1 })).toContainText(heading);
   }

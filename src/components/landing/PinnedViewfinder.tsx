@@ -124,8 +124,8 @@ export const PinnedViewfinder: React.FC = () => {
           ref={frameRef}
           className="relative flex flex-col justify-between overflow-hidden border-y border-line bg-[#0C0B0A] lg:h-[100svh]"
         >
-          {/* Top Viewfinder Chrome */}
-          <div className="relative z-20 border-b border-line bg-[#0C0B0A]/90 px-4 py-4 sm:px-8">
+          {/* Top Viewfinder Chrome (clears the floating pill header when pinned) */}
+          <div className="relative z-20 border-b border-line bg-[#0C0B0A]/90 px-4 pb-3.5 pt-4 sm:px-8 lg:pt-20">
             <div className="container-shell flex flex-wrap items-center justify-between gap-4 !px-0">
               <div className="flex items-center gap-4">
                 <span className="label text-ink!">01 / The Engine</span>
@@ -184,8 +184,8 @@ export const PinnedViewfinder: React.FC = () => {
               </div>
 
               {/* Chapter 2: Live Arena Duel */}
-              <div className="flex w-full shrink-0 items-center overflow-y-auto border-b border-line lg:h-full lg:w-1/4 lg:border-b-0 lg:border-r">
-                <div className="w-full">
+              <div className="flex w-full shrink-0 items-center overflow-y-auto border-b border-line px-2 sm:px-6 lg:h-full lg:w-1/4 lg:border-b-0 lg:border-r lg:px-8">
+                <div className="container-shell w-full !px-0">
                   <ArenaDuel />
                 </div>
               </div>

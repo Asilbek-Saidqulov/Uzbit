@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 
 test('the graph toolbar stays inside a phone screen', async ({ page }) => {
   await page.goto('/explore/graph');
+  await page.getByRole('button', { name: /Export/ }).waitFor();
   const right = await page.evaluate(() =>
     [...document.querySelectorAll('button')]
       .filter((b) => /Export/.test(b.textContent ?? ''))

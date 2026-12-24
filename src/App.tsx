@@ -19,6 +19,7 @@ import DraftingField from './ui/DraftingField.tsx';
 import { SmoothScroll, scrollToTop } from './ui/SmoothScroll.tsx';
 import { RouteCurtain } from './ui/RouteCurtain.tsx';
 import { ScrollStage } from './ui/ScrollStage.tsx';
+import { CommandIndex } from './ui/CommandIndex.tsx';
 import { TRANSITION_LAYOUT, pageVariants } from './ui/motion.ts';
 
 import { getLesson, getTrack, nextIncompleteLesson } from './data/mathLessons.ts';
@@ -144,6 +145,25 @@ export default function App() {
 
   const mainRef = useRef<HTMLElement>(null);
   const progressCircleRef = useRef<SVGCircleElement>(null);
+  const [indexOpen, setIndexOpen] = useState(false);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setIndexOpen((v) => !v);
+        return;
+      }
+      if (e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        const target = e.target as HTMLElement | null;
+        if (target?.closest('input, textarea, select, [contenteditable="true"], .cm-editor')) return;
+        e.preventDefault();
+        setIndexOpen(true);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   // Scroll state
   const { scrollY, scrollYProgress } = useScroll();
@@ -315,7 +335,7 @@ export default function App() {
               transition-all duration-500 ease-(--ease)
               ${
                 scrolled && activeTab !== 'code'
-                  ? 'mx-auto max-w-[54rem] border border-ink/20 bg-canvas/95 px-4 sm:px-6'
+                  ? 'mx-auto max-w-[60rem] border border-ink/20 bg-canvas/95 px-4 sm:px-6'
                   : 'container-shell'
               }
             `}
@@ -400,11 +420,22 @@ export default function App() {
               </nav>
             </LayoutGroup>
 
-            <AccountMenu />
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setIndexOpen(true)}
+                title="Open site command index (Ctrl+K or /)"
+                className="hidden items-center gap-2 border border-line px-2.5 py-1 font-label text-[0.6rem] uppercase tracking-[0.12em] text-muted transition-colors hover:border-ink/40 hover:text-ink md:inline-flex"
+              >
+                <span>Index</span>
+                <span aria-hidden="true" className="text-muted">⌘K</span>
+              </button>
+              <AccountMenu />
+            </div>
           </div>
 
-          {/* Reading progress */}
-          {showReadingProgress && (
+          {/* Reading progress (hidden when morphed into floating pill, which uses the logo ring) */}
+          {showReadingProgress && (!scrolled || activeTab === 'code') && (
             <motion.span
               aria-hidden="true"
               style={{ scaleX: scrollYProgress }}
@@ -645,6 +676,14 @@ export default function App() {
           groups={NAV_GROUPS}
           activeTab={activeTab}
           onSelect={setActiveTab}
+        />
+
+        {/* Global command index (⌘K / /) */}
+        <CommandIndex
+          open={indexOpen}
+          onClose={() => setIndexOpen(false)}
+          tone={preferredTone}
+          onToggleTone={changeTone}
         />
 
       </div>

@@ -111,7 +111,7 @@ export const LandingLab: React.FC = () => {
       {/* Graph and sliders */}
       <div className="flex flex-col gap-6 border-b border-line p-5 sm:p-8 lg:border-b-0 lg:border-r">
         <div className="flex items-baseline justify-between gap-3">
-          <p className="display text-[clamp(1.8rem,3vw,2.6rem)] tabular-nums" aria-hidden="true">
+          <p className="display whitespace-nowrap text-[clamp(1.35rem,2.1vw,1.95rem)] tabular-nums" aria-hidden="true">
             {equation(state)}
           </p>
           <button type="button" onClick={() => setState(START)} className="btn btn-ghost btn-sm" aria-label="Reset the sliders">

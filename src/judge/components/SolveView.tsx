@@ -5,6 +5,7 @@ import { commandFor, Terminal, type TermEntry } from './Terminal';
 import { Magnetic } from '@/ui/Magnetic';
 import { Scramble } from '@/ui/Scramble';
 import { SplitReveal } from '@/ui/SplitReveal';
+import { gsap } from '@/ui/gsap';
 import { EASE_EXIT, EASE_PROOF, TRANSITION_LAYOUT, viewVariants } from '@/ui/motion';
 import { cancelRun, NATIVE_RUNNER_CONFIGURED, runProgram } from '../engine/runner';
 import { judgeCode, runCustom } from '../engine/judge';
@@ -84,13 +85,26 @@ const Notice: React.FC<{
 );
 
 /** One bar per test, grown from the baseline in order. Sealed (hidden) tests sit a little lighter. */
-const Tape: React.FC<{ outcomes: JudgeReport['outcomes'] }> = ({ outcomes }) => (
-  <div className="jw-tape" aria-hidden="true">
-    {outcomes.map((o, i) => (
-      <i key={o.index} className={`${o.passed ? '' : 'bad'} ${o.hidden ? 'sealed' : ''}`} style={{ '--i': i } as React.CSSProperties} />
-    ))}
-  </div>
-);
+const Tape: React.FC<{ outcomes: JudgeReport['outcomes'] }> = ({ outcomes }) => {
+  const tapeRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = tapeRef.current;
+    if (!el || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    gsap.fromTo(
+      el.querySelectorAll('i'),
+      { scaleY: 0, opacity: 0 },
+      { scaleY: 1, opacity: 1, duration: 0.4, stagger: 0.035, ease: 'pressProof', transformOrigin: 'bottom center' },
+    );
+  }, [outcomes]);
+
+  return (
+    <div ref={tapeRef} className="jw-tape" aria-hidden="true">
+      {outcomes.map((o, i) => (
+        <i key={o.index} className={`${o.passed ? '' : 'bad'} ${o.hidden ? 'sealed' : ''}`} style={{ '--i': i } as React.CSSProperties} />
+      ))}
+    </div>
+  );
+};
 
 /** Shown after a practice submit passes the examples: it was not judged on every test, so it earns no rating. */
 const PRACTICE_NOTE = {
@@ -170,6 +184,16 @@ export const SolveView: React.FC<SolveViewProps> = ({
   const [selected, setSelected] = useState<number | 'custom'>(examples.length ? 0 : 'custom');
   const [customInput, setCustomInput] = useState('');
   const [busy, setBusy] = useState<null | 'run' | 'submit' | 'custom'>(null);
+  const [elapsedMs, setElapsedMs] = useState(0);
+  useEffect(() => {
+    if (!busy) {
+      setElapsedMs(0);
+      return;
+    }
+    const start = performance.now();
+    const id = window.setInterval(() => setElapsedMs(Math.round(performance.now() - start)), 50);
+    return () => window.clearInterval(id);
+  }, [busy]);
   const [celebration, setCelebration] = useState<{ key: number; gain: number; rating: number; tierUp: string | null; next: string | null; toNext: number } | null>(null);
   const [report, setReportState] = useState<JudgeReport | null>(null);
   const [reportKey, setReportKey] = useState(0);
@@ -609,10 +633,19 @@ export const SolveView: React.FC<SolveViewProps> = ({
           </button>
 
           <div className="jw-tools-r">
-            {busy && (
-              <button type="button" onClick={onStop} className="btn btn-ghost">
-                Stop
-              </button>
+            {busy ? (
+              <>
+                <span className="jw-label tabular-nums" aria-live="off">
+                  {(elapsedMs / 1000).toFixed(2)}s
+                </span>
+                <button type="button" onClick={onStop} className="btn btn-ghost">
+                  Stop
+                </button>
+              </>
+            ) : (
+              <span className="jw-label hidden xl:inline" title="Run shortcut">
+                Ctrl+Enter
+              </span>
             )}
             <Magnetic>
               <button type="button" onClick={onRun} disabled={!!busy} className="btn">
