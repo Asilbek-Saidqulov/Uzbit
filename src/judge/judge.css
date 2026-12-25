@@ -29,13 +29,19 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  height: clamp(680px, calc(100dvh - 7rem), 960px);
+  height: clamp(680px, calc(100dvh - 6.2rem), 1100px);
   overflow: hidden;
   font-family: var(--jw-f-body);
   font-size: 15px;
   color: var(--jw-fg);
   background: var(--jw-bg);
-  border: 1px solid var(--jw-line-2);
+  border-top: 1px solid var(--jw-line);
+  border-bottom: 1px solid var(--jw-line);
+}
+.jw.is-flow {
+  height: auto;
+  min-height: calc(100dvh - 6rem);
+  overflow: visible;
 }
 .jw *,
 .jw *::before,

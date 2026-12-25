@@ -14,6 +14,7 @@ import { TIERS, tierFor } from '../lib/scoring';
 import { fetchLeaderboard, type LeaderboardResult } from '../lib/sync/leaderboard';
 import { TRANSITION_LAYOUT } from '../ui/motion';
 import { gsap, useGSAP } from '../ui/gsap';
+import { PageBanner } from '../ui/PageBanner';
 import { Reveal } from '../ui/Reveal';
 import { SplitReveal } from '../ui/SplitReveal';
 import { StatePanel } from './StatePanel';
@@ -54,46 +55,46 @@ const PODIUM_SLOTS: readonly {
   numClass: string;
   emblemCell: number;
 }[] = [
-  {
-    slot: 1,
-    title: 'Leader',
-    frame: '/frames/rank-1.png',
-    orderClass: 'order-1 lg:order-2',
-    heightClass: 'lg:min-h-[320px]',
-    frameBoxClass: 'h-32 w-32 sm:h-36 sm:w-36',
-    avatarBoxClass: 'h-[52%] w-[52%] -translate-y-[1%]',
-    monogramClass: 'text-[2.5rem] sm:text-[2.9rem]',
-    usernameClass: 'text-[1.95rem] sm:text-[2.25rem]',
-    numClass: 'text-[clamp(2.1rem,3.1vw,2.75rem)]',
-    emblemCell: 10,
-  },
-  {
-    slot: 2,
-    title: 'Second',
-    frame: '/frames/rank-2.png',
-    orderClass: 'order-2 lg:order-1',
-    heightClass: 'lg:min-h-[280px]',
-    frameBoxClass: 'h-28 w-28 sm:h-32 sm:w-32',
-    avatarBoxClass: 'h-[54%] w-[54%] -translate-y-[1%]',
-    monogramClass: 'text-[2rem] sm:text-[2.3rem]',
-    usernameClass: 'text-[1.6rem] sm:text-[1.85rem]',
-    numClass: 'text-[clamp(1.85rem,2.6vw,2.25rem)]',
-    emblemCell: 9,
-  },
-  {
-    slot: 3,
-    title: 'Third',
-    frame: '/frames/rank-3.png',
-    orderClass: 'order-3 lg:order-3',
-    heightClass: 'lg:min-h-[248px]',
-    frameBoxClass: 'h-24 w-24 sm:h-28 sm:w-28',
-    avatarBoxClass: 'h-[56%] w-[56%]',
-    monogramClass: 'text-[1.7rem] sm:text-[1.95rem]',
-    usernameClass: 'text-[1.45rem] sm:text-[1.65rem]',
-    numClass: 'text-[clamp(1.7rem,2.3vw,2.05rem)]',
-    emblemCell: 8,
-  },
-];
+    {
+      slot: 1,
+      title: 'Leader',
+      frame: '/frames/rank-1.png',
+      orderClass: 'order-1 lg:order-2',
+      heightClass: 'lg:min-h-[320px]',
+      frameBoxClass: 'h-32 w-32 sm:h-36 sm:w-36',
+      avatarBoxClass: 'h-[52%] w-[52%] -translate-y-[1%]',
+      monogramClass: 'text-[2.5rem] sm:text-[2.9rem]',
+      usernameClass: 'text-[1.95rem] sm:text-[2.25rem]',
+      numClass: 'text-[clamp(2.1rem,3.1vw,2.75rem)]',
+      emblemCell: 10,
+    },
+    {
+      slot: 2,
+      title: 'Second',
+      frame: '/frames/rank-2.png',
+      orderClass: 'order-2 lg:order-1',
+      heightClass: 'lg:min-h-[280px]',
+      frameBoxClass: 'h-28 w-28 sm:h-32 sm:w-32',
+      avatarBoxClass: 'h-[54%] w-[54%] -translate-y-[1%]',
+      monogramClass: 'text-[2rem] sm:text-[2.3rem]',
+      usernameClass: 'text-[1.6rem] sm:text-[1.85rem]',
+      numClass: 'text-[clamp(1.85rem,2.6vw,2.25rem)]',
+      emblemCell: 9,
+    },
+    {
+      slot: 3,
+      title: 'Third',
+      frame: '/frames/rank-3.png',
+      orderClass: 'order-3 lg:order-3',
+      heightClass: 'lg:min-h-[248px]',
+      frameBoxClass: 'h-24 w-24 sm:h-28 sm:w-28',
+      avatarBoxClass: 'h-[56%] w-[56%]',
+      monogramClass: 'text-[1.7rem] sm:text-[1.95rem]',
+      usernameClass: 'text-[1.45rem] sm:text-[1.65rem]',
+      numClass: 'text-[clamp(1.7rem,2.3vw,2.05rem)]',
+      emblemCell: 8,
+    },
+  ];
 
 const SKELETON_ROWS = 5;
 
@@ -172,7 +173,7 @@ const PodiumCell: React.FC<{
           <p className="display text-[1.6rem] italic text-muted">Position open</p>
           <p className="text-[0.9rem] text-muted">Solve a verified problem to claim this spot.</p>
         </div>
-        <div className="h-[3px] w-full bg-line-subtle" aria-hidden="true" />
+        <div className="h-0.75 w-full bg-line-subtle" aria-hidden="true" />
       </div>
     );
   }
@@ -198,9 +199,8 @@ const PodiumCell: React.FC<{
       onMouseLeave={() => onHoverUser(null)}
       onFocus={() => onHoverUser(entry.username)}
       onBlur={() => onHoverUser(null)}
-      className={`group/podium flex flex-col justify-between gap-6 py-7 motion-safe:transition-colors motion-safe:duration-300 ${cfg.orderClass} ${cfg.heightClass} ${padClass} ${
-        !isLeader && isCurrentUser ? 'bg-ink/[0.025]' : ''
-      }`}
+      className={`group/podium flex flex-col justify-between gap-6 py-7 motion-safe:transition-colors motion-safe:duration-300 ${cfg.orderClass} ${cfg.heightClass} ${padClass} ${!isLeader && isCurrentUser ? 'bg-ink/2.5' : ''
+        }`}
     >
       {/* Centered avatar crest frame with bottom-center rank plaque */}
       <div className="flex flex-col items-center gap-4">
@@ -217,10 +217,10 @@ const PodiumCell: React.FC<{
             src={cfg.frame}
             alt=""
             aria-hidden="true"
-            className="pointer-events-none relative z-10 h-full w-full select-none object-contain motion-safe:transition-transform motion-safe:duration-500 motion-safe:ease-[var(--ease)] motion-safe:group-hover/podium:scale-[1.03]"
+            className="pointer-events-none relative z-10 h-full w-full select-none object-contain motion-safe:transition-transform motion-safe:duration-500 motion-safe:ease-(--ease) motion-safe:group-hover/podium:scale-[1.03]"
           />
           <span
-            className={`label absolute -bottom-2 left-1/2 z-20 -translate-x-1/2 whitespace-nowrap border bg-canvas px-2 py-0.5 !text-[0.6rem] tabular-nums ${plaqueClass}`}
+            className={`label absolute -bottom-2 left-1/2 z-20 -translate-x-1/2 whitespace-nowrap border bg-canvas px-2 py-0.5 text-[0.6rem]! tabular-nums ${plaqueClass}`}
           >
             {plaqueLabel}
           </span>
@@ -240,7 +240,7 @@ const PodiumCell: React.FC<{
             {entry.tier.tier.name} · {entry.solved} solved
           </p>
           {gapNote && (
-            <p className="label mt-1 truncate !text-[0.6rem] tabular-nums">{gapNote}</p>
+            <p className="label mt-1 truncate text-[0.6rem]! tabular-nums">{gapNote}</p>
           )}
         </div>
         <TierEmblem rating={entry.rating} cell={cfg.emblemCell} className="mb-1" />
@@ -252,9 +252,8 @@ const PodiumCell: React.FC<{
           <div className="flex flex-col gap-1">
             <span className="label">Rating</span>
             <span
-              className={`num leading-none ${cfg.numClass} ${
-                sortBy === 'rating' ? 'text-ink' : 'text-muted'
-              }`}
+              className={`num leading-none ${cfg.numClass} ${sortBy === 'rating' ? 'text-ink' : 'text-muted'
+                }`}
             >
               <CountUp value={entry.rating} />
             </span>
@@ -262,15 +261,14 @@ const PodiumCell: React.FC<{
           <div className="flex flex-col gap-1">
             <span className="label">XP</span>
             <span
-              className={`num leading-none ${cfg.numClass} ${
-                sortBy === 'xp' ? 'text-ink' : 'text-muted'
-              }`}
+              className={`num leading-none ${cfg.numClass} ${sortBy === 'xp' ? 'text-ink' : 'text-muted'
+                }`}
             >
               <CountUp value={entry.xp} />
             </span>
           </div>
         </div>
-        <TierBar rating={entry.rating} className="!max-w-none" />
+        <TierBar rating={entry.rating} className="max-w-none!" />
       </div>
     </article>
   );
@@ -282,7 +280,7 @@ const TierLadder: React.FC<{ rating: number }> = ({ rating }) => {
     <div className="flex flex-col gap-5 border-t border-ink pt-6">
       <div className="flex items-baseline justify-between gap-3">
         <span className="label">Tier ladder</span>
-        <span className="label !text-accent">{progress.tier.name}</span>
+        <span className="label text-accent!">{progress.tier.name}</span>
       </div>
 
       <p className="text-[0.95rem] text-muted tabular-nums">
@@ -299,16 +297,15 @@ const TierLadder: React.FC<{ rating: number }> = ({ rating }) => {
             <li
               key={tier.name}
               aria-current={active ? 'step' : undefined}
-              className={`flex items-center justify-between gap-3 border-b border-line py-3 ${
-                active ? 'border-l-2 border-l-accent bg-ink/[0.03] pl-3 pr-1' : ''
-              }`}
+              className={`flex items-center justify-between gap-3 border-b border-line py-3 ${active ? 'border-l-2 border-l-accent bg-ink/3 pl-3 pr-1' : ''
+                }`}
             >
               <div className="flex items-center gap-3">
                 <TierEmblem rating={tier.min} cell={5} />
                 <span className={`text-[0.95rem] ${active ? 'font-medium text-ink' : reached ? 'text-ink' : 'text-muted'}`}>
                   {tier.name}
                 </span>
-                {active && <span className="label !text-accent">You</span>}
+                {active && <span className="label text-accent!">You</span>}
               </div>
               <span className="label tabular-nums">{tier.min}+</span>
             </li>
@@ -381,9 +378,9 @@ export const LeaderboardPage: React.FC = () => {
   const viewerEntry = readyState?.viewerEntry ?? null;
   const canJumpToMe = Boolean(
     viewerUsername &&
-      viewerEntry &&
-      viewerEntry.rank >= 4 &&
-      baseListEntries.some((entry) => entry.username === viewerUsername)
+    viewerEntry &&
+    viewerEntry.rank >= 4 &&
+    baseListEntries.some((entry) => entry.username === viewerUsername)
   );
 
   useEffect(() => {
@@ -464,7 +461,7 @@ export const LeaderboardPage: React.FC = () => {
     if (profile && !profile.username) {
       return (
         <div className="flex flex-col gap-5 border-t border-ink pt-6">
-          <span className="label !text-accent">Unlisted</span>
+          <span className="label text-accent!">Unlisted</span>
           <div className="flex items-center gap-4">
             <TierEmblem rating={profile.rating} cell={12} />
             <div className="flex flex-col gap-1">
@@ -494,7 +491,7 @@ export const LeaderboardPage: React.FC = () => {
         <div className="flex flex-col gap-6 border-t border-ink pt-6">
           <div className="flex items-start justify-between gap-4">
             <div className="flex flex-col gap-2">
-              <span className="label !text-accent">Your rank</span>
+              <span className="label text-accent!">Your rank</span>
               <span className="num text-[clamp(2.8rem,4.5vw,3.8rem)] leading-none text-ink">
                 {viewerEntry ? formatRank(viewerEntry.rank) : '—'}
               </span>
@@ -536,394 +533,397 @@ export const LeaderboardPage: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col gap-12">
-      {/* 12-column editorial masthead with single-rule discipline */}
-      <header className="grid items-end gap-8 lg:grid-cols-12">
-        <div className="flex min-w-0 flex-col gap-4 lg:col-span-7">
-          <p className="label enter" style={{ '--i': 0 } as React.CSSProperties}>
-            Standings
-          </p>
-          <SplitReveal as="h1" text="Leaderboard" className="display block text-[clamp(2.6rem,6vw,5rem)]" />
-          <p className="enter max-w-[54ch] text-muted tabular-nums" style={{ '--i': 3 } as React.CSSProperties}>
+    <div className="flex flex-col">
+      {/* Full-Bleed Obsidian Standings & Contest Stage */}
+      <PageBanner
+        plate="prism"
+        horizon
+        kicker="Standings"
+        title="Leaderboard"
+        lead={
+          <>
             All-time rankings from server-verified coding solves and completed lessons
             {totalCount !== null ? ` · ${totalCount} ranked ${totalCount === 1 ? 'learner' : 'learners'}.` : '.'}
-          </p>
-        </div>
-
-        <div
-          className="enter flex min-w-0 flex-col items-start gap-1.5 lg:col-span-5 lg:items-end"
-          style={{ '--i': 4 } as React.CSSProperties}
-        >
-          <LayoutGroup id="leaderboard-period">
-            <div
-              role="group"
-              aria-label="Leaderboard period"
-              className="-mx-[0.7rem] flex flex-wrap items-center lg:ml-0 lg:-mr-[0.7rem] lg:justify-end"
-            >
-              {PERIODS.map((p) => {
-                const active = p.enabled && period === p.id;
-                return (
-                  <button
-                    key={p.id}
-                    type="button"
-                    disabled={!p.enabled}
-                    aria-disabled={!p.enabled ? 'true' : undefined}
-                    aria-pressed={p.enabled ? active : undefined}
-                    title={!p.enabled ? `${p.label} standings are coming soon` : undefined}
-                    className={`tab tab-motion ${!p.enabled ? '!cursor-not-allowed opacity-45 hover:!text-muted' : ''}`}
-                  >
-                    <span>{p.label}</span>
-                    {!p.enabled && <span className="text-[0.55rem] tracking-[0.08em] text-muted">Soon</span>}
-                    {active && (
-                      <motion.span
-                        layoutId="leaderboard-period-rule"
-                        aria-hidden="true"
-                        transition={TRANSITION_LAYOUT}
-                        className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-ink"
-                      />
-                    )}
-                  </button>
-                );
-              })}
+          </>
+        }
+        aside={
+          <div className="flex flex-col gap-5 border border-line bg-slate-950/85 p-6">
+            <div className="flex items-center justify-between border-b border-line pb-3">
+              <span className="label flex items-center gap-2 text-accent!">
+                <span className="h-1.5 w-1.5 bg-accent" aria-hidden="true" />
+                Upcoming · Uzbit Open #01
+              </span>
+              <span className="font-label text-[0.625rem] uppercase tracking-[0.12em] text-muted">
+                120 min · 5 Problems
+              </span>
             </div>
-          </LayoutGroup>
-
-          <LayoutGroup id="leaderboard-sort">
-            <div
-              role="group"
-              aria-label="Sort standings by"
-              className="-mx-[0.7rem] flex flex-wrap items-center lg:ml-0 lg:-mr-[0.7rem] lg:justify-end"
-            >
-              <span className="label mr-1 pl-[0.7rem] lg:pl-0">Sort</span>
-              {SORTS.map((s) => {
-                const active = sortBy === s.id;
-                return (
-                  <button
-                    key={s.id}
-                    type="button"
-                    onClick={() => setSortBy(s.id)}
-                    aria-pressed={active}
-                    disabled={!configured}
-                    className={`tab tab-motion ${!configured ? '!cursor-not-allowed opacity-45' : ''}`}
-                  >
-                    {s.label}
-                    {active && (
-                      <motion.span
-                        layoutId="leaderboard-sort-rule"
-                        aria-hidden="true"
-                        transition={TRANSITION_LAYOUT}
-                        className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-ink"
-                      />
-                    )}
-                  </button>
-                );
-              })}
+            <p className="text-[0.95rem] text-muted">
+              Verified contest rounds feed straight into your global rating ladder. Solve fast and minimize wrong-answer penalties.
+            </p>
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <span className="font-label text-[0.625rem] uppercase tracking-widest text-ink/80">
+                Easy +10 · Medium +25 · Hard +50
+              </span>
+              <Link to={PAGE_PATHS.code} className="btn btn-primary btn-sm">
+                Warm up in Arena →
+              </Link>
             </div>
-          </LayoutGroup>
-        </div>
-      </header>
-
-      {/* Upcoming Rated Round Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-y border-line bg-panel/45 px-5 py-4">
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
-          <span className="label flex items-center gap-2 !text-accent">
-            <span className="h-1.5 w-1.5 bg-accent" aria-hidden="true" />
-            Upcoming · Uzbit Open #01
-          </span>
-          <span className="text-[0.9rem] text-muted">
-            120-minute rated coding round · 5 problems · verified server judging
-          </span>
-        </div>
-        <Link to={PAGE_PATHS.code} className="label link shrink-0 !text-ink">
-          Warm up in Arena →
-        </Link>
-      </div>
-
-      {/* Unconfigured (local-only mode) */}
-      {state.status === 'unconfigured' && (
-        <div className="border-t border-ink pt-10">
-          <StatePanel
-            title="Standings are offline"
-            body="Accounts are not switched on in this browser-only setup, so there is no shared leaderboard yet. Your own lessons and practice runs are saved locally."
-            action={{ label: 'Go to dashboard', onClick: () => navigate(PAGE_PATHS.dashboard) }}
-            secondary={{ label: 'Practice coding', onClick: () => navigate(PAGE_PATHS.code) }}
-          />
-        </div>
-      )}
-
-      {/* Loading state */}
-      {state.status === 'loading' && (
-        <div className="flex flex-col gap-10">
-          <div
-            aria-hidden="true"
-            className="grid border-y border-ink divide-y divide-line lg:grid-cols-3 lg:items-end lg:divide-x lg:divide-y-0"
-          >
-            {PODIUM_SLOTS.map((cfg) => (
-              <div
-                key={cfg.slot}
-                className={`flex flex-col justify-between gap-6 py-7 ${cfg.orderClass} ${cfg.heightClass} ${
-                  cfg.slot === 1 ? 'bg-panel/50 px-5 sm:px-6 lg:px-7' : 'px-2 sm:px-4 lg:px-7'
-                }`}
-              >
-                <div className="mx-auto h-28 w-28 rounded-full bg-line-subtle" />
-                <span className="h-6 w-36 bg-line-subtle" />
-                <div className="grid grid-cols-2 gap-4">
-                  <span className="h-10 w-16 bg-line-subtle" />
-                  <span className="h-10 w-16 bg-line-subtle" />
-                </div>
-                <span className="h-[3px] w-full bg-line-subtle" />
-              </div>
-            ))}
           </div>
-
-          <StatePanel tone="loading" title="Loading standings" />
-
-          <div aria-hidden="true" className="border-t border-line">
-            {Array.from({ length: SKELETON_ROWS }, (_, idx) => (
+        }
+        footer={
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <LayoutGroup id="leaderboard-period">
               <div
-                key={idx}
-                className="grid grid-cols-[2.6rem_auto_1fr_auto] items-center gap-x-3 border-b border-line py-4 sm:grid-cols-[3.5rem_2rem_1fr_8.5rem_4.5rem_5rem] sm:gap-4"
+                role="group"
+                aria-label="Leaderboard period"
+                className="mx-[-0.7rem] flex flex-wrap items-center"
               >
-                <span className="h-3 w-7 bg-line-subtle" />
-                <span className="h-6 w-6 bg-line-subtle" />
-                <span className="h-4 w-32 bg-line-subtle" />
-                <span className="hidden h-3 w-20 bg-line-subtle sm:block" />
-                <span className="hidden h-3 w-10 justify-self-end bg-line-subtle sm:block" />
-                <span className="h-5 w-12 justify-self-end bg-line-subtle" />
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Error state */}
-      {state.status === 'error' && (
-        <div className="border-t border-ink pt-10">
-          <StatePanel
-            tone="error"
-            title="Could not load the leaderboard"
-            body="Check your connection and try again."
-            action={{ label: 'Try again', onClick: () => setAttempt((n) => n + 1) }}
-          />
-        </div>
-      )}
-
-      {/* Empty state */}
-      {state.status === 'ready' && state.entries.length === 0 && (
-        <div className="border-t border-ink pt-10">
-          <StatePanel
-            title="No ranked learners yet"
-            body="Choose a username on your dashboard and solve a verified coding problem to claim the first spot."
-            action={{
-              label: user ? 'Go to dashboard' : 'Create account',
-              onClick: () => navigate(user ? PAGE_PATHS.dashboard : `${PAGE_PATHS.signup}?next=${PAGE_PATHS.leaderboard}`),
-            }}
-          />
-        </div>
-      )}
-
-      {/* Populated Broadsheet: Stepped 2 — 1 — 3 Podium + 4/8 Lower Grid */}
-      {state.status === 'ready' && state.entries.length > 0 && (
-        <>
-          <section
-            ref={podiumRef}
-            aria-label="Top three learners"
-            className="snow-ledge grid border-y border-ink divide-y divide-line lg:grid-cols-3 lg:items-end lg:divide-x lg:divide-y-0"
-          >
-            {[0, 1, 2].map((idx) => {
-              const entry = podiumEntries[idx];
-              const isCurrentUser = Boolean(entry && viewerUsername && entry.username === viewerUsername);
-              return (
-                <PodiumCell
-                  key={idx}
-                  index={idx}
-                  entry={entry}
-                  leader={podiumEntries[0]}
-                  period={period}
-                  sortBy={sortBy}
-                  isCurrentUser={isCurrentUser}
-                  onHoverUser={setHoveredPodiumUser}
-                />
-              );
-            })}
-          </section>
-
-          <div className="grid gap-12 lg:grid-cols-12 lg:gap-0">
-            <aside
-              aria-label={viewerOnPodium ? 'Tier ladder' : 'Personal standing'}
-              className="lg:col-span-4 lg:pr-10"
-            >
-              {renderLeftRail()}
-            </aside>
-
-            <Reveal
-              as="section"
-              aria-labelledby="standings-heading"
-              className="flex flex-col gap-3 lg:col-span-8 lg:border-l lg:border-line lg:pl-10"
-            >
-              <div className="flex flex-wrap items-baseline justify-between gap-4 border-b border-ink pb-3">
-                <h2 id="standings-heading" className="display text-[1.75rem]">
-                  Full standings
-                </h2>
-                <div className="flex items-center gap-4">
-                  {canJumpToMe && (
-                    <button type="button" onClick={jumpToViewer} className="label link cursor-pointer !text-accent">
-                      Jump to me
+                {PERIODS.map((p) => {
+                  const active = p.enabled && period === p.id;
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      disabled={!p.enabled}
+                      aria-disabled={!p.enabled ? 'true' : undefined}
+                      aria-pressed={p.enabled ? active : undefined}
+                      title={!p.enabled ? `${p.label} standings are coming soon` : undefined}
+                      className={`tab tab-motion ${!p.enabled ? 'cursor-not-allowed! opacity-45 hover:text-muted!' : ''}`}
+                    >
+                      <span>{p.label}</span>
+                      {!p.enabled && <span className="text-[0.55rem] tracking-[0.08em] text-muted">Soon</span>}
+                      {active && (
+                        <motion.span
+                          layoutId="leaderboard-period-rule"
+                          aria-hidden="true"
+                          transition={TRANSITION_LAYOUT}
+                          className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-ink"
+                        />
+                      )}
                     </button>
-                  )}
-                  <span className="label tabular-nums">
-                    {fullBoardUnderTen
-                      ? `Ranks #01–${formatRank(baseListEntries[baseListEntries.length - 1].rank)}`
-                      : `Ranks #04–${formatRank(baseListEntries[baseListEntries.length - 1].rank)}`}
-                    {' · '}
-                    {sortLabel}
-                  </span>
-                </div>
+                  );
+                })}
               </div>
+            </LayoutGroup>
 
-              {state.entries.length > 5 && (
-                <div className="flex items-center gap-3 pb-1">
-                  <input
-                    type="search"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Filter by username…"
-                    aria-label="Filter standings by username"
-                    autoCapitalize="none"
-                    autoCorrect="off"
-                    spellCheck={false}
-                    className="field w-full max-w-xs text-[0.9rem]"
+            <LayoutGroup id="leaderboard-sort">
+              <div
+                role="group"
+                aria-label="Sort standings by"
+                className="mx-[-0.7rem] flex flex-wrap items-center"
+              >
+                <span className="label mr-1 pl-[0.7rem]">Sort</span>
+                {SORTS.map((s) => {
+                  const active = sortBy === s.id;
+                  return (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => setSortBy(s.id)}
+                      aria-pressed={active}
+                      disabled={!configured}
+                      className={`tab tab-motion ${!configured ? 'cursor-not-allowed! opacity-45' : ''}`}
+                    >
+                      {s.label}
+                      {active && (
+                        <motion.span
+                          layoutId="leaderboard-sort-rule"
+                          aria-hidden="true"
+                          transition={TRANSITION_LAYOUT}
+                          className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-ink"
+                        />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </LayoutGroup>
+          </div>
+        }
+      />
+
+      <div className="container-shell flex flex-col gap-12 py-12">
+
+        {/* Unconfigured (local-only mode) */}
+        {state.status === 'unconfigured' && (
+          <div className="border-t border-ink pt-10">
+            <StatePanel
+              title="Standings are offline"
+              body="Accounts are not switched on in this browser-only setup, so there is no shared leaderboard yet. Your own lessons and practice runs are saved locally."
+              action={{ label: 'Go to dashboard', onClick: () => navigate(PAGE_PATHS.dashboard) }}
+              secondary={{ label: 'Practice coding', onClick: () => navigate(PAGE_PATHS.code) }}
+            />
+          </div>
+        )}
+
+        {/* Loading state */}
+        {state.status === 'loading' && (
+          <div className="flex flex-col gap-10">
+            <div
+              aria-hidden="true"
+              className="grid border-y border-ink divide-y divide-line lg:grid-cols-3 lg:items-end lg:divide-x lg:divide-y-0"
+            >
+              {PODIUM_SLOTS.map((cfg) => (
+                <div
+                  key={cfg.slot}
+                  className={`flex flex-col justify-between gap-6 py-7 ${cfg.orderClass} ${cfg.heightClass} ${cfg.slot === 1 ? 'bg-panel/50 px-5 sm:px-6 lg:px-7' : 'px-2 sm:px-4 lg:px-7'
+                    }`}
+                >
+                  <div className="mx-auto h-28 w-28 rounded-full bg-line-subtle" />
+                  <span className="h-6 w-36 bg-line-subtle" />
+                  <div className="grid grid-cols-2 gap-4">
+                    <span className="h-10 w-16 bg-line-subtle" />
+                    <span className="h-10 w-16 bg-line-subtle" />
+                  </div>
+                  <span className="h-0.75 w-full bg-line-subtle" />
+                </div>
+              ))}
+            </div>
+
+            <StatePanel tone="loading" title="Loading standings" />
+
+            <div aria-hidden="true" className="border-t border-line">
+              {Array.from({ length: SKELETON_ROWS }, (_, idx) => (
+                <div
+                  key={idx}
+                  className="grid grid-cols-[2.6rem_auto_1fr_auto] items-center gap-x-3 border-b border-line py-4 sm:grid-cols-[3.5rem_2rem_1fr_8.5rem_4.5rem_5rem] sm:gap-4"
+                >
+                  <span className="h-3 w-7 bg-line-subtle" />
+                  <span className="h-6 w-6 bg-line-subtle" />
+                  <span className="h-4 w-32 bg-line-subtle" />
+                  <span className="hidden h-3 w-20 bg-line-subtle sm:block" />
+                  <span className="hidden h-3 w-10 justify-self-end bg-line-subtle sm:block" />
+                  <span className="h-5 w-12 justify-self-end bg-line-subtle" />
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Error state */}
+        {state.status === 'error' && (
+          <div className="border-t border-ink pt-10">
+            <StatePanel
+              tone="error"
+              title="Could not load the leaderboard"
+              body="Check your connection and try again."
+              action={{ label: 'Try again', onClick: () => setAttempt((n) => n + 1) }}
+            />
+          </div>
+        )}
+
+        {/* Empty state */}
+        {state.status === 'ready' && state.entries.length === 0 && (
+          <div className="border-t border-ink pt-10">
+            <StatePanel
+              title="No ranked learners yet"
+              body="Choose a username on your dashboard and solve a verified coding problem to claim the first spot."
+              action={{
+                label: user ? 'Go to dashboard' : 'Create account',
+                onClick: () => navigate(user ? PAGE_PATHS.dashboard : `${PAGE_PATHS.signup}?next=${PAGE_PATHS.leaderboard}`),
+              }}
+            />
+          </div>
+        )}
+
+        {/* Populated Broadsheet: Stepped 2 — 1 — 3 Podium + 4/8 Lower Grid */}
+        {state.status === 'ready' && state.entries.length > 0 && (
+          <>
+            <section
+              ref={podiumRef}
+              aria-label="Top three learners"
+              className="snow-ledge grid border-y border-ink divide-y divide-line lg:grid-cols-3 lg:items-end lg:divide-x lg:divide-y-0"
+            >
+              {[0, 1, 2].map((idx) => {
+                const entry = podiumEntries[idx];
+                const isCurrentUser = Boolean(entry && viewerUsername && entry.username === viewerUsername);
+                return (
+                  <PodiumCell
+                    key={idx}
+                    index={idx}
+                    entry={entry}
+                    leader={podiumEntries[0]}
+                    period={period}
+                    sortBy={sortBy}
+                    isCurrentUser={isCurrentUser}
+                    onHoverUser={setHoveredPodiumUser}
                   />
-                  {searchQuery && (
+                );
+              })}
+            </section>
+
+            <div className="grid gap-12 lg:grid-cols-12 lg:gap-0">
+              <aside
+                aria-label={viewerOnPodium ? 'Tier ladder' : 'Personal standing'}
+                className="lg:col-span-4 lg:pr-10"
+              >
+                {renderLeftRail()}
+              </aside>
+
+              <Reveal
+                as="section"
+                aria-labelledby="standings-heading"
+                className="flex flex-col gap-3 lg:col-span-8 lg:border-l lg:border-line lg:pl-10"
+              >
+                <div className="flex flex-wrap items-baseline justify-between gap-4 border-b border-ink pb-3">
+                  <h2 id="standings-heading" className="display text-[1.75rem]">
+                    Full standings
+                  </h2>
+                  <div className="flex items-center gap-4">
+                    {canJumpToMe && (
+                      <button type="button" onClick={jumpToViewer} className="label link cursor-pointer text-accent!">
+                        Jump to me
+                      </button>
+                    )}
+                    <span className="label tabular-nums">
+                      {fullBoardUnderTen
+                        ? `Ranks #01–${formatRank(baseListEntries[baseListEntries.length - 1].rank)}`
+                        : `Ranks #04–${formatRank(baseListEntries[baseListEntries.length - 1].rank)}`}
+                      {' · '}
+                      {sortLabel}
+                    </span>
+                  </div>
+                </div>
+
+                {state.entries.length > 5 && (
+                  <div className="flex items-center gap-3 pb-1">
+                    <input
+                      type="search"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="Filter by username…"
+                      aria-label="Filter standings by username"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      className="field w-full max-w-xs text-[0.9rem]"
+                    />
+                    {searchQuery && (
+                      <button
+                        type="button"
+                        onClick={() => setSearchQuery('')}
+                        className="label link cursor-pointer shrink-0 text-muted! hover:text-ink!"
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {filteredEntries.length === 0 ? (
+                  <div className="flex flex-col gap-3 py-6">
+                    <p className="text-muted">No learners match “{searchQuery.trim()}”.</p>
                     <button
                       type="button"
                       onClick={() => setSearchQuery('')}
-                      className="label link cursor-pointer shrink-0 !text-muted hover:!text-ink"
+                      className="label link self-start cursor-pointer text-ink!"
                     >
-                      Clear
+                      Clear filter
                     </button>
-                  )}
-                </div>
-              )}
-
-              {filteredEntries.length === 0 ? (
-                <div className="flex flex-col gap-3 py-6">
-                  <p className="text-muted">No learners match “{searchQuery.trim()}”.</p>
-                  <button
-                    type="button"
-                    onClick={() => setSearchQuery('')}
-                    className="label link self-start cursor-pointer !text-ink"
-                  >
-                    Clear filter
-                  </button>
-                </div>
-              ) : (
-                <>
-                  <div
-                    aria-hidden="true"
-                    className="hidden items-center gap-4 border-b border-line py-2.5 sm:grid sm:grid-cols-[3.5rem_2rem_minmax(0,1fr)_8.5rem_4.5rem_5rem]"
-                  >
-                    <span className="label">Rank</span>
-                    <span />
-                    <span className="label">Learner</span>
-                    <span className="label">Tier</span>
-                    <span className={`label text-right ${sortBy === 'xp' ? '!text-ink' : ''}`}>XP</span>
-                    <span className={`label text-right ${sortBy === 'rating' ? '!text-ink' : ''}`}>Rating</span>
                   </div>
+                ) : (
+                  <>
+                    <div
+                      aria-hidden="true"
+                      className="hidden items-center gap-4 border-b border-line py-2.5 sm:grid sm:grid-cols-[3.5rem_2rem_minmax(0,1fr)_8.5rem_4.5rem_5rem]"
+                    >
+                      <span className="label">Rank</span>
+                      <span />
+                      <span className="label">Learner</span>
+                      <span className="label">Tier</span>
+                      <span className={`label text-right ${sortBy === 'xp' ? 'text-ink!' : ''}`}>XP</span>
+                      <span className={`label text-right ${sortBy === 'rating' ? 'text-ink!' : ''}`}>Rating</span>
+                    </div>
 
-                  <ul className="group/list">
-                    {filteredEntries.map((entry) => {
-                      const isCurrentUser = Boolean(viewerUsername && entry.username === viewerUsername);
-                      const isJumped = highlightedUser === entry.username;
-                      const isPodiumHovered = Boolean(hoveredPodiumUser && entry.username === hoveredPodiumUser);
-                      const dimForPodiumHover = podiumHoverInList && !isPodiumHovered;
-                      return (
-                        <li
-                          key={entry.username}
-                          ref={(el) => {
-                            if (el) rowRefs.current.set(entry.username, el);
-                            else rowRefs.current.delete(entry.username);
-                          }}
-                          aria-current={isCurrentUser ? 'true' : undefined}
-                          className={`row-proof grid grid-cols-[2.6rem_auto_minmax(0,1fr)_auto] items-center gap-x-3 border-b border-line py-4 pr-1 motion-safe:transition-[opacity,background-color,padding-left] motion-safe:duration-300 motion-safe:group-hover/list:opacity-45 motion-safe:hover:!opacity-100 motion-safe:focus-within:!opacity-100 sm:grid-cols-[3.5rem_2rem_minmax(0,1fr)_8.5rem_4.5rem_5rem] sm:gap-4 sm:pr-2 ${
-                            dimForPodiumHover ? 'motion-safe:opacity-45' : ''
-                          } ${
-                            isJumped
-                              ? 'border-l-2 border-l-accent bg-accent-subtle/40 pl-3'
-                              : isPodiumHovered
-                                ? 'border-l-2 border-l-accent bg-ink/[0.045] pl-3 !opacity-100'
-                                : isCurrentUser
-                                  ? 'border-l-2 border-l-accent bg-ink/[0.035] pl-3'
-                                  : ''
-                          }`}
-                        >
-                          <span
-                            className={`label !text-[0.75rem] tabular-nums ${
-                              isCurrentUser || isPodiumHovered ? '!text-accent' : '!text-muted'
-                            }`}
+                    <ul className="group/list">
+                      {filteredEntries.map((entry) => {
+                        const isCurrentUser = Boolean(viewerUsername && entry.username === viewerUsername);
+                        const isJumped = highlightedUser === entry.username;
+                        const isPodiumHovered = Boolean(hoveredPodiumUser && entry.username === hoveredPodiumUser);
+                        const dimForPodiumHover = podiumHoverInList && !isPodiumHovered;
+                        return (
+                          <li
+                            key={entry.username}
+                            ref={(el) => {
+                              if (el) rowRefs.current.set(entry.username, el);
+                              else rowRefs.current.delete(entry.username);
+                            }}
+                            aria-current={isCurrentUser ? 'true' : undefined}
+                            className={`row-proof grid grid-cols-[2.6rem_auto_minmax(0,1fr)_auto] items-center gap-x-3 border-b border-line py-4 pr-1 motion-safe:transition-[opacity,background-color,padding-left] motion-safe:duration-300 motion-safe:group-hover/list:opacity-45 motion-safe:hover:opacity-100! motion-safe:focus-within:opacity-100! sm:grid-cols-[3.5rem_2rem_minmax(0,1fr)_8.5rem_4.5rem_5rem] sm:gap-4 sm:pr-2 ${dimForPodiumHover ? 'motion-safe:opacity-45' : ''
+                              } ${isJumped
+                                ? 'border-l-2 border-l-accent bg-accent-subtle/40 pl-3'
+                                : isPodiumHovered
+                                  ? 'border-l-2 border-l-accent bg-ink/4.5 pl-3 opacity-100!'
+                                  : isCurrentUser
+                                    ? 'border-l-2 border-l-accent bg-ink/[0.035] pl-3'
+                                    : ''
+                              }`}
                           >
-                            {formatRank(entry.rank)}
-                          </span>
+                            <span
+                              className={`label text-[0.75rem]! tabular-nums ${isCurrentUser || isPodiumHovered ? 'text-accent!' : 'text-muted!'
+                                }`}
+                            >
+                              {formatRank(entry.rank)}
+                            </span>
 
-                          <TierEmblem rating={entry.rating} cell={8} />
+                            <TierEmblem rating={entry.rating} cell={8} />
 
-                          <div className="min-w-0">
-                            <div className="flex items-baseline gap-2">
-                              <Link
-                                to={profilePath(entry.username)}
-                                className="display link truncate text-[1.25rem] leading-tight text-ink sm:text-[1.35rem]"
-                              >
-                                {entry.username}
-                              </Link>
-                              {isCurrentUser && <span className="label shrink-0 !text-accent">You</span>}
+                            <div className="min-w-0">
+                              <div className="flex items-baseline gap-2">
+                                <Link
+                                  to={profilePath(entry.username)}
+                                  className="display link truncate text-[1.25rem] leading-tight text-ink sm:text-[1.35rem]"
+                                >
+                                  {entry.username}
+                                </Link>
+                                {isCurrentUser && <span className="label shrink-0 text-accent!">You</span>}
+                              </div>
+                              <span className="label mt-0.5 block truncate tabular-nums sm:hidden">
+                                {entry.tier.tier.name} · {entry.solved} solved
+                              </span>
                             </div>
-                            <span className="label mt-0.5 block truncate tabular-nums sm:hidden">
-                              {entry.tier.tier.name} · {entry.solved} solved
-                            </span>
-                          </div>
 
-                          <div className="hidden min-w-0 flex-col gap-1.5 sm:flex">
-                            <div className="flex items-baseline justify-between gap-2">
-                              <span className="label truncate !text-ink">{entry.tier.tier.name}</span>
-                              <span className="label shrink-0 tabular-nums">{entry.solved}</span>
+                            <div className="hidden min-w-0 flex-col gap-1.5 sm:flex">
+                              <div className="flex items-baseline justify-between gap-2">
+                                <span className="label truncate text-ink!">{entry.tier.tier.name}</span>
+                                <span className="label shrink-0 tabular-nums">{entry.solved}</span>
+                              </div>
+                              <TierBar rating={entry.rating} className="h-0.5! max-w-none!" />
                             </div>
-                            <TierBar rating={entry.rating} className="!h-[2px] !max-w-none" />
-                          </div>
 
-                          <span
-                            className={`label hidden text-right !text-[0.75rem] tabular-nums sm:block ${
-                              sortBy === 'xp' ? '!text-ink' : '!text-muted'
-                            }`}
-                          >
-                            {entry.xp}
-                          </span>
-
-                          <div className="text-right tabular-nums sm:hidden">
-                            <span className="num block text-[1.35rem] leading-none text-ink">
-                              {sortBy === 'xp' ? entry.xp : entry.rating}
+                            <span
+                              className={`label hidden text-right text-[0.75rem]! tabular-nums sm:block ${sortBy === 'xp' ? 'text-ink!' : 'text-muted!'
+                                }`}
+                            >
+                              {entry.xp}
                             </span>
-                            <span className="label mt-1 block">
-                              {sortBy === 'xp' ? `${entry.rating} rtg` : `${entry.xp} xp`}
-                            </span>
-                          </div>
 
-                          <span
-                            className={`hidden text-right num text-[1.5rem] leading-none sm:block ${
-                              sortBy === 'rating' ? 'text-ink' : 'text-muted'
-                            }`}
-                          >
-                            {entry.rating}
-                          </span>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </>
-              )}
-            </Reveal>
-          </div>
-        </>
-      )}
+                            <div className="text-right tabular-nums sm:hidden">
+                              <span className="num block text-[1.35rem] leading-none text-ink">
+                                {sortBy === 'xp' ? entry.xp : entry.rating}
+                              </span>
+                              <span className="label mt-1 block">
+                                {sortBy === 'xp' ? `${entry.rating} rtg` : `${entry.xp} xp`}
+                              </span>
+                            </div>
+
+                            <span
+                              className={`hidden text-right num text-[1.5rem] leading-none sm:block ${sortBy === 'rating' ? 'text-ink' : 'text-muted'
+                                }`}
+                            >
+                              {entry.rating}
+                            </span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </>
+                )}
+              </Reveal>
+            </div>
+          </>
+        )}
+      </div>
     </div>
   );
 };

@@ -8,7 +8,7 @@ import type { PublicProfile } from '../../lib/profileTypes';
 import { PAGE_PATHS, profilePath } from '../../lib/routes';
 import { tierFor } from '../../lib/scoring';
 import { fetchPublicProfile, type PublicProfileResult } from '../../lib/sync/profile';
-import { SplitReveal } from '../../ui/SplitReveal';
+import { PageBanner } from '../../ui/PageBanner';
 import { StatePanel } from '../StatePanel';
 import { badgesFor } from '../../lib/badges';
 import { BadgeRow } from './BadgeRow';
@@ -18,8 +18,8 @@ import { TierEmblem } from './TierEmblem';
 import { UsernameForm } from './UsernameForm';
 
 const Stat: React.FC<{ value: React.ReactNode; label: string }> = ({ value, label }) => (
-  <div className="snow-ledge flex flex-col gap-3 border-t border-ink py-5 pr-4">
-    <span className="num text-[clamp(2.6rem,5vw,4.2rem)]">{value}</span>
+  <div className="flex flex-col gap-2 border-t border-line/80 py-4 pr-4">
+    <span className="num text-[clamp(2.2rem,4vw,3.4rem)] leading-none text-ink">{value}</span>
     <span className="label">{label}</span>
   </div>
 );
@@ -40,68 +40,69 @@ const Found: React.FC<{ profile: PublicProfile; own: boolean; changedAt: string 
     totalLessons: TOTAL_LESSONS,
   });
   const earned = badges.filter((b) => b.earned).length;
+
   return (
-    <div className="flex flex-col gap-16">
-      <header className="grid items-end gap-10 lg:grid-cols-12">
-        <div className="flex flex-col gap-5 lg:col-span-8">
-          <p className="label enter">Profile</p>
-          <SplitReveal as="h1" text={profile.username} className="display block break-all text-[clamp(2.6rem,6vw,5rem)]" />
-          {since && (
-            <p className="enter text-muted" style={{ '--i': 3 } as React.CSSProperties}>
-              Member since {since}
-            </p>
-          )}
-        </div>
-        <div className="enter flex items-end gap-6 lg:col-span-4 lg:justify-end" style={{ '--i': 4 } as React.CSSProperties}>
-          <TierEmblem rating={profile.rating} cell={30} />
-          <div className="flex min-w-[10rem] flex-col gap-2">
-            <p className="label">Tier</p>
-            <p className="display text-[2.4rem] leading-none">{t.tier.name}</p>
-            <p className="text-muted">{t.next ? `${t.toNext} to ${t.next.name}` : 'Top tier'}</p>
-            <TierBar rating={profile.rating} />
+    <div className="flex flex-col">
+      <PageBanner
+        plate="monolith"
+        horizon
+        kicker="Competitor Dossier"
+        title={profile.username}
+        lead={since ? `Active competitor since ${since}` : 'Verified Uzbit competitor'}
+        aside={
+          <div className="flex items-center justify-between gap-6 border border-line bg-[#0C0B0A]/85 p-6">
+            <div className="flex min-w-[10rem] flex-col gap-2">
+              <p className="label text-accent">Current Tier</p>
+              <p className="display text-[2.4rem] leading-none text-ink">{t.tier.name}</p>
+              <p className="text-[0.9rem] text-muted">{t.next ? `${t.toNext} rating to ${t.next.name}` : 'Top tier reached'}</p>
+              <TierBar rating={profile.rating} />
+            </div>
+            <TierEmblem rating={profile.rating} cell={30} />
           </div>
-        </div>
-      </header>
-
-      <section aria-label="Scores" className="-mt-4 grid grid-cols-2 gap-x-6 lg:grid-cols-4">
-        <Stat value={<CountUp value={profile.rating} />} label="Rating" />
-        <Stat value={<CountUp value={profile.xp} />} label="XP" />
-        <Stat
-          value={
-            <>
-              <CountUp value={profile.solved} />/{PROBLEMS.length}
-            </>
-          }
-          label="Problems solved"
-        />
-        <Stat
-          value={
-            <>
-              <CountUp value={profile.lessonsDone} />/{TOTAL_LESSONS}
-            </>
-          }
-          label="Lessons done"
-        />
-      </section>
-
-      <section aria-labelledby="badges-heading" className="flex flex-col gap-2">
-        <div className="flex items-baseline justify-between gap-4 border-b border-line pb-3">
-          <h2 id="badges-heading" className="display text-[1.9rem]">
-            Badges
-          </h2>
-          <span className="label tabular-nums">
-            {earned}/{badges.length}
-          </span>
-        </div>
-        <BadgeRow badges={badges} />
-      </section>
-
-      {own && (
-        <section aria-label="Your username" className="flex max-w-xl flex-col gap-4 border-t border-line pt-6">
-          <p className="max-w-[48ch] text-muted">This is how others see you. Your email and name are never shown.</p>
-          <UsernameForm current={profile.username} changedAt={changedAt} onSaved={onRenamed} />
+        }
+      >
+        <section aria-label="Scores" className="grid grid-cols-2 gap-x-6 lg:grid-cols-4">
+          <Stat value={<CountUp value={profile.rating} />} label="Rating" />
+          <Stat value={<CountUp value={profile.xp} />} label="XP" />
+          <Stat
+            value={
+              <>
+                <CountUp value={profile.solved} />/{PROBLEMS.length}
+              </>
+            }
+            label="Problems solved"
+          />
+          <Stat
+            value={
+              <>
+                <CountUp value={profile.lessonsDone} />/{TOTAL_LESSONS}
+              </>
+            }
+            label="Lessons done"
+          />
         </section>
-      )}
+      </PageBanner>
+
+      <div className="container-shell flex flex-col gap-16 py-14">
+        <section aria-labelledby="badges-heading" className="flex flex-col gap-2">
+          <div className="flex items-baseline justify-between gap-4 border-b border-line pb-3">
+            <h2 id="badges-heading" className="display text-[1.9rem]">
+              Badges
+            </h2>
+            <span className="label tabular-nums">
+              {earned}/{badges.length}
+            </span>
+          </div>
+          <BadgeRow badges={badges} />
+        </section>
+
+        {own && (
+          <section aria-label="Your username" className="flex max-w-xl flex-col gap-4 border-t border-line pt-6">
+            <p className="max-w-[48ch] text-muted">This is how others see you. Your email and name are never shown.</p>
+            <UsernameForm current={profile.username} changedAt={changedAt} onSaved={onRenamed} />
+          </section>
+        )}
+      </div>
     </div>
   );
 };
@@ -132,20 +133,28 @@ export const ProfilePage: React.FC<{ username: string }> = ({ username }) => {
     navigate(profilePath(name), { replace: true });
   };
 
-  if (state.status === 'loading') return <StatePanel tone="loading" title="Loading profile" />;
+  if (state.status === 'loading') {
+    return (
+      <div className="container-shell py-14">
+        <StatePanel tone="loading" title="Loading profile" />
+      </div>
+    );
+  }
   if (state.status === 'error') {
     return (
-      <StatePanel
-        tone="error"
-        title="Could not load this profile"
-        body="Check your connection and try again."
-        action={{ label: 'Try again', onClick: () => setAttempt((n) => n + 1) }}
-      />
+      <div className="container-shell py-14">
+        <StatePanel
+          tone="error"
+          title="Could not load this profile"
+          body="Check your connection and try again."
+          action={{ label: 'Try again', onClick: () => setAttempt((n) => n + 1) }}
+        />
+      </div>
     );
   }
   if (state.status === 'missing') {
     return (
-      <div className="flex flex-col gap-6">
+      <div className="container-shell flex flex-col gap-6 py-14">
         <StatePanel
           title="No one goes by that name"
           body="Check the spelling. The username may also have been changed."
@@ -162,5 +171,6 @@ export const ProfilePage: React.FC<{ username: string }> = ({ username }) => {
       </div>
     );
   }
-  return <Found profile={state.profile} own={own} changedAt={own ? mine?.usernameChangedAt ?? null : null} onRenamed={renamed} />;
+
+  return <Found profile={state.profile} own={own} changedAt={mine?.usernameChangedAt ?? null} onRenamed={renamed} />;
 };

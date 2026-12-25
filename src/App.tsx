@@ -10,7 +10,6 @@ import { AccountMenu } from './auth/AccountMenu.tsx';
 import { Breadcrumb } from './components/Breadcrumb.tsx';
 import { Footer } from './components/Footer.tsx';
 import { MobileNav } from './components/MobileNav.tsx';
-import { PageHead } from './components/PageHead.tsx';
 import { Landing } from './components/Landing.tsx';
 
 import { Scramble } from './ui/Scramble.tsx';
@@ -322,10 +321,9 @@ export default function App() {
             sticky top-0 z-50
             transition-all duration-500 ease-(--ease)
             ${activeTab === 'overview' ? 'tone-night -mb-14' : ''}
-            ${
-              scrolled && activeTab !== 'code'
-                ? 'sm:px-4 sm:pt-3'
-                : `h-14 border-b ${activeTab === 'overview' && !scrolled ? 'border-white/10 bg-transparent' : 'bg-canvas'} ${scrolled ? 'border-ink/25' : activeTab === 'overview' ? '' : 'border-line'}`
+            ${scrolled && activeTab !== 'code'
+              ? 'sm:px-4 sm:pt-3'
+              : `h-14 border-b ${activeTab === 'overview' && !scrolled ? 'border-white/10 bg-transparent' : 'bg-canvas'} ${scrolled ? 'border-ink/25' : activeTab === 'overview' ? '' : 'border-line'}`
             }
           `}
         >
@@ -333,10 +331,9 @@ export default function App() {
             className={`
               flex h-14 items-center justify-between gap-3
               transition-all duration-500 ease-(--ease)
-              ${
-                scrolled && activeTab !== 'code'
-                  ? 'mx-auto max-w-[60rem] border border-ink/20 bg-canvas/95 px-4 sm:px-6'
-                  : 'container-shell'
+              ${scrolled && activeTab !== 'code'
+                ? 'mx-auto max-w-240 border border-ink/20 bg-canvas/95 px-4 sm:px-6'
+                : 'container-shell'
               }
             `}
           >
@@ -465,11 +462,7 @@ export default function App() {
           id="main"
           tabIndex={-1}
           style={{ outline: 'none' }}
-          className={
-            activeTab === 'code' || activeTab === 'overview'
-              ? 'relative z-10 flex w-full max-w-none flex-1 flex-col p-0'
-              : 'container-shell relative z-10 flex w-full flex-1 flex-col gap-10 py-8 lg:py-12'
-          }
+          className="relative z-10 flex w-full max-w-none flex-1 flex-col p-0"
         >
           <ErrorBoundary onHome={() => setActiveTab('overview')}>
             <AnimatePresence
@@ -497,153 +490,130 @@ export default function App() {
                 >
                   <ScrollStage pageKey={pageKey} enabled={activeTab !== 'overview' && !isInstrument(activeTab)}>
 
-                  {/* Landing */}
-                  {activeTab === 'overview' && <Landing />}
+                    {/* Landing */}
+                    {activeTab === 'overview' && <Landing />}
 
-                  {/* Dashboard */}
-                  {activeTab === 'dashboard' && <Dashboard />}
+                    {/* Dashboard */}
+                    {activeTab === 'dashboard' && <Dashboard />}
 
-                  {/* Leaderboard */}
-                  {activeTab === 'leaderboard' && <LeaderboardPage />}
+                    {/* Leaderboard */}
+                    {activeTab === 'leaderboard' && <LeaderboardPage />}
 
-                  {/* Profile */}
-                  {activeTab === 'profile' && route?.username && (
-                    <ProfilePage username={route.username} />
-                  )}
+                    {/* Profile */}
+                    {activeTab === 'profile' && route?.username && (
+                      <ProfilePage username={route.username} />
+                    )}
 
-                  {/* Authentication */}
-                  {activeTab === 'login' && <AuthPage mode="login" />}
-                  {activeTab === 'signup' && <AuthPage mode="signup" />}
+                    {/* Authentication */}
+                    {activeTab === 'login' && <AuthPage mode="login" />}
+                    {activeTab === 'signup' && <AuthPage mode="signup" />}
 
-                  {/* Curriculum */}
-                  {activeTab === 'curriculum' && (
-                    <div className="flex flex-col gap-10">
-                      <PageHead
-                        kicker="Learn"
-                        title="Learning paths"
-                      >
-                        Short lessons. Each has something to move and a
-                        question to check. Take them in order, or start
-                        wherever you are curious.
-                      </PageHead>
+                    {/* Curriculum */}
+                    {activeTab === 'curriculum' && <LearnOverview />}
 
-                      <LearnOverview />
-                    </div>
-                  )}
+                    {/* Track redirect */}
+                    {activeTab === 'track' && route?.trackId && (
+                      <TrackRedirect trackId={route.trackId} />
+                    )}
 
-                  {/* Track redirect */}
-                  {activeTab === 'track' && route?.trackId && (
-                    <TrackRedirect trackId={route.trackId} />
-                  )}
+                    {/* Individual lesson */}
+                    {activeTab === 'lesson' &&
+                      route?.trackId &&
+                      route.lessonSlug && (
+                        <LessonPage
+                          trackId={route.trackId}
+                          slug={route.lessonSlug}
+                        />
+                      )}
 
-                  {/* Individual lesson */}
-                  {activeTab === 'lesson' &&
-                    route?.trackId &&
-                    route.lessonSlug && (
-                      <LessonPage
-                        trackId={route.trackId}
-                        slug={route.lessonSlug}
+                    {/* Formula reference */}
+                    {activeTab === 'reference' && (
+                      <FormulaReference
+                        onPlotInGraphing={handlePlotInGraphing}
                       />
                     )}
 
-                  {/* Formula reference */}
-                  {activeTab === 'reference' && (
-                    <FormulaReference
-                      onPlotInGraphing={handlePlotInGraphing}
-                    />
-                  )}
-
-                  {/* ==================================================
-                      Graphing laboratory
+                    {/* ==================================================
+                      Graphing laboratory (full-bleed dark studio)
                       ================================================== */}
-                  {activeTab === 'graphing' && (
-                    <div className="flex flex-col gap-8">
+                    {activeTab === 'graphing' && (
+                      <div className="tone-night flex flex-1 flex-col bg-canvas text-ink">
+                        <header className="border-b border-line bg-slate-950 py-5">
+                          <div className="container-shell flex flex-wrap items-end justify-between gap-4">
+                            <div className="flex flex-col gap-2">
+                              {backLink && (
+                                <Link
+                                  to={backLink.path}
+                                  className="group label link self-start text-ink!"
+                                >
+                                  <span
+                                    aria-hidden="true"
+                                    className="btn-arrow btn-arrow-left"
+                                  >
+                                    ←
+                                  </span>
+                                  {' '}Back to {backLink.label}
+                                </Link>
+                              )}
+                              <p className="label text-accent">Explore / Graph</p>
+                              <h1 className="display text-[clamp(1.9rem,3.4vw,2.9rem)] leading-none">
+                                Graph a function
+                              </h1>
+                            </div>
 
-                      {backLink && (
-                        <Link
-                          to={backLink.path}
-                          className="group label link self-start text-ink!"
-                        >
-                          <span
-                            aria-hidden="true"
-                            className="btn-arrow btn-arrow-left"
-                          >
-                            ←
-                          </span>
-
-                          {' '}Back to {backLink.label}
-                        </Link>
-                      )}
-
-                      <PageHead
-                        kicker="Explore / Graph"
-                        title="Graph a function"
-                        aside={
-                          <div className="flex flex-col gap-2 md:items-end">
-                            <span className="label">
-                              Current function
-                            </span>
-
-                            <span
-                              className="
-                                border-b border-ink/35
-                                pb-1 text-[1.05rem] tabular-nums
-                              "
-                            >
-                              <KaTeX
-                                math={expressionToTex(
-                                  liveExpression ||
-                                  graphExpressions[0] ||
-                                  ''
-                                )}
-                              />
-                            </span>
+                            <div className="flex flex-col gap-1.5 md:items-end">
+                              <span className="label">Current function</span>
+                              <span className="border-b border-ink/35 pb-1 text-[1.05rem] tabular-nums">
+                                <KaTeX
+                                  math={expressionToTex(
+                                    liveExpression ||
+                                    graphExpressions[0] ||
+                                    ''
+                                  )}
+                                />
+                              </span>
+                            </div>
                           </div>
-                        }
-                      >
-                        Type an equation. See its slope, a tangent line
-                        and the area under the curve. Drag a point and
-                        the numbers follow.
-                      </PageHead>
+                        </header>
 
-                      {/* Graphing instrument */}
-                      <div
-                        className="
-                          h-[calc(100dvh-10rem)]
-                          min-h-180 w-full
-                          overflow-hidden
-                          border border-line bg-panel
-                        "
-                      >
-                        <GraphingLab
-                          theme="dark"
-                          initialExpressions={graphExpressions}
-                          onPrimaryExpressionChange={setLiveExpression}
-                        />
+                        {/* Edge-to-edge graphing instrument */}
+                        <div className="h-[calc(100dvh-10rem)] min-h-160 w-full overflow-hidden bg-panel">
+                          <GraphingLab
+                            theme="dark"
+                            initialExpressions={graphExpressions}
+                            onPrimaryExpressionChange={setLiveExpression}
+                          />
+                        </div>
                       </div>
-                    </div>
-                  )}
+                    )}
 
-                  {/* ==================================================
-                      Geometry calculator
+                    {/* ==================================================
+                      Geometry calculator (full-bleed dark 3D studio)
                       ================================================== */}
-                  {activeTab === 'geometry' && (
-                    <div className="flex flex-col gap-8">
-                      <PageHead
-                        kicker="Explore / Geometry"
-                        title="Geometry calculator"
-                      >
-                        Areas, volumes and lengths for flat shapes and
-                        solids. Turn the solid, change any length, and
-                        every step of the working is shown.
-                      </PageHead>
+                    {activeTab === 'geometry' && (
+                      <div className="tone-night flex flex-1 flex-col bg-canvas text-ink">
+                        <header className="border-b border-line bg-slate-950 py-5">
+                          <div className="container-shell flex flex-wrap items-end justify-between gap-4">
+                            <div className="flex flex-col gap-2">
+                              <p className="label text-accent">Explore / Geometry</p>
+                              <h1 className="display text-[clamp(1.9rem,3.4vw,2.9rem)] leading-none">
+                                Geometry calculator
+                              </h1>
+                            </div>
+                            <p className="max-w-[44ch] text-[0.92rem] text-muted">
+                              Areas, volumes and lengths for flat shapes and solids. Drag to orbit and click any dimension to rescale.
+                            </p>
+                          </div>
+                        </header>
 
-                      <GeometryCalculator />
-                    </div>
-                  )}
+                        <div className="container-shell py-8">
+                          <GeometryCalculator />
+                        </div>
+                      </div>
+                    )}
 
-                  {/* Coding workspace */}
-                  {activeTab === 'code' && <CodeLearningSpace />}
+                    {/* Coding workspace */}
+                    {activeTab === 'code' && <CodeLearningSpace />}
 
                   </ScrollStage>
                 </React.Suspense>

@@ -186,7 +186,7 @@ export const JudgeWorkspace: React.FC = () => {
           ? 'Submissions'
           : 'The problem set';
   return (
-    <div ref={wrapRef} className={`jw tone-night ${wideActive ? 'is-wide' : ''}`}>
+    <div ref={wrapRef} className={`jw tone-night ${view !== 'solve' ? 'is-flow' : ''} ${wideActive ? 'is-wide' : ''}`}>
       <header className="jw-bar">
         <div className="jw-bar-l">
           {view === 'solve' && (
@@ -194,11 +194,7 @@ export const JudgeWorkspace: React.FC = () => {
               <span aria-hidden="true">←</span> Problems
             </button>
           )}
-          {view === 'problems' ? (
-            <h1 className="jw-folio m-0">Coding practice</h1>
-          ) : (
-            <span className={`jw-folio ${view === 'solve' ? 'max-sm:hidden' : ''}`}>{folio}</span>
-          )}
+          <span className={`jw-folio ${view === 'solve' ? 'max-sm:hidden' : ''}`}>{folio}</span>
         </div>
 
         <LayoutGroup id="jw-nav">

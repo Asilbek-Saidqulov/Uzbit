@@ -12,6 +12,8 @@ for (const path of ROUTES) {
   test(`${path} has no serious or critical accessibility violations`, async ({ page }) => {
     await page.goto(path);
     await page.waitForLoadState('networkidle');
+    await expect(page.locator('h1').first()).toBeVisible({ timeout: 15_000 });
+    await page.waitForTimeout(950);
     await page.addScriptTag({ content: AXE });
     const violations = await page.evaluate(async () => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any

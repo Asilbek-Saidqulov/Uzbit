@@ -68,7 +68,7 @@ test('quick keyboard presses on a slider are not lost', async ({ page }) => {
 
 test('the coding workspace is full-width and owns its page heading', async ({ page }) => {
   await page.goto('/practice');
-  await expect(page.getByRole('heading', { level: 1, name: 'Coding practice' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Coding practice' })).toBeVisible({ timeout: 15_000 });
   await expect(page.locator('main')).not.toHaveClass(/container-shell/);
   const widths = await page.evaluate(() => ({
     main: document.querySelector('main')!.getBoundingClientRect().width,

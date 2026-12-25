@@ -2,22 +2,27 @@ import React from 'react';
 
 interface HorizonArcProps {
   /** Direction of surface contrast transition. */
-  variant?: 'night-to-paper' | 'paper-to-night';
+  variant?: 'night-to-paper' | 'paper-to-night' | 'night-to-theme';
   className?: string;
 }
 
 /**
- * Curved solar-horizon arc transition separating Night and Paper chapters,
+ * Curved solar-horizon arc transition separating Night and Paper (or active theme) chapters,
  * echoing a luminous atmospheric horizon line across full-bleed sections.
  */
 export const HorizonArc: React.FC<HorizonArcProps> = ({ variant = 'night-to-paper', className = '' }) => {
-  const fromColor = variant === 'night-to-paper' ? '#0C0B0A' : '#F4F3EF';
-  const toColor = variant === 'night-to-paper' ? '#F4F3EF' : '#0C0B0A';
+  const fromColor = variant === 'paper-to-night' ? '#F4F3EF' : '#0C0B0A';
+  const toColor =
+    variant === 'paper-to-night'
+      ? '#0C0B0A'
+      : variant === 'night-to-theme'
+        ? 'rgb(var(--canvas))'
+        : '#F4F3EF';
 
   return (
     <div
       aria-hidden="true"
-      className={`pointer-events-none relative h-20 w-full overflow-hidden sm:h-28 ${className}`}
+      className={`pointer-events-none relative h-16 w-full overflow-hidden sm:h-24 ${className}`}
       style={{ backgroundColor: fromColor }}
     >
       <svg

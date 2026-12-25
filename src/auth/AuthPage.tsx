@@ -2,8 +2,10 @@ import React, { useEffect, useState } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { StatePanel } from '../components/StatePanel';
+import { LivePlateCanvas } from '../ui/LivePlateCanvas';
 import { SplitReveal } from '../ui/SplitReveal';
 import { EASE_PROOF, statusVariants } from '../ui/motion';
+import { TIERS } from '../lib/scoring';
 import { PAGE_PATHS, safeNext } from '../lib/routes';
 import { checkUsernameAvailable } from '../lib/sync/profile';
 import { useDebouncedValue } from '../lib/useDebouncedValue';
@@ -11,7 +13,9 @@ import { normalizeUsername, USERNAME_MAX, validateUsername } from '../lib/userna
 import { useAuth, type OAuthProvider } from './AuthProvider';
 import { readAuthError, withoutAuthError } from './redirect';
 
-const BENEFITS = ['Your progress follows you to every device.', 'Pick up exactly where you left off.', 'Free. No card needed.'];
+const BASE = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
+const AUTH_PLATE = `${BASE}plates/hero-prism.jpg`;
+const BENEFITS = ['Your coding rating and XP follow you across devices.', 'Resume any draft or submission immediately.', 'Free access to all problems, contests, and labs.'];
 const MIN_PASSWORD = 6;
 
 const PROVIDERS: { id: OAuthProvider; label: string }[] = [
@@ -82,7 +86,7 @@ export const AuthPage: React.FC<{ mode: 'login' | 'signup' }> = ({ mode }) => {
 
   if (!configured) {
     return (
-      <div className="flex w-full max-w-xl flex-col gap-8 pt-6">
+      <div className="container-shell flex w-full max-w-xl flex-col gap-8 py-16">
         <SplitReveal as="h1" text={isSignup ? 'Create your account' : 'Log in'} className="display block text-[clamp(2.6rem,6vw,4.5rem)]" />
         <StatePanel
           title="Accounts are not switched on yet"
@@ -192,30 +196,51 @@ export const AuthPage: React.FC<{ mode: 'login' | 'signup' }> = ({ mode }) => {
   }
 
   return (
-    <div className="grid w-full items-start gap-14 pt-2 lg:grid-cols-12 lg:pt-8">
-      <div className="flex flex-col gap-6 lg:col-span-6">
-        <p className="label enter">{isSignup ? 'Sign up' : 'Log in'}</p>
-        <SplitReveal as="h1" text={isSignup ? 'Create your account' : 'Welcome back'} className="display block text-[clamp(2.8rem,7vw,6rem)]" />
-        <p className="lede enter max-w-[28ch]" style={{ '--i': 4 } as React.CSSProperties}>
-          {isSignup ? 'Save what you learn, and keep going from any device.' : 'Log in to pick up where you left off.'}
-        </p>
-        {isSignup && (
-          <ol className="mt-4 flex max-w-sm flex-col">
+    <div className="grid min-h-[calc(100dvh-3.5rem)] w-full lg:grid-cols-12">
+      {/* Left: Full-bleed Obsidian Atmospheric Gate */}
+      <div className="tone-night relative flex flex-col justify-between overflow-hidden bg-[#0C0B0A] px-6 py-12 text-[#F4F3EF] sm:px-12 lg:col-span-6 lg:px-16 lg:py-16">
+        <LivePlateCanvas src={AUTH_PLATE} focalX={0.75} focalY={0.5} refraction={0.85} parallax={0.5} />
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0C0B0A]/92 via-[#0C0B0A]/76 to-[#0C0B0A]/50" />
+
+        <div className="relative z-10 flex flex-col gap-6">
+          <div className="flex items-center gap-3">
+            <span className="h-1.5 w-1.5 bg-accent" aria-hidden="true" />
+            <p className="label enter !text-ink">{isSignup ? 'Sign up' : 'Log in'}</p>
+          </div>
+          <SplitReveal as="h1" text={isSignup ? 'Create your account' : 'Welcome back'} className="display block text-[clamp(2.8rem,5.5vw,5.4rem)] leading-[0.93]" />
+          <p className="lede enter max-w-[32ch] text-muted" style={{ '--i': 4 } as React.CSSProperties}>
+            {isSignup ? 'Step into the coding arena, climb the rating ladder, and keep your work everywhere.' : 'Log in to pick up your drafts, verified verdicts, and contest rating.'}
+          </p>
+        </div>
+
+        <div className="relative z-10 mt-12 flex flex-col gap-8">
+          <ol className="flex max-w-md flex-col">
             {BENEFITS.map((b, i) => (
               <li
                 key={b}
-                className="enter grid grid-cols-[2rem_1fr] border-t border-line py-3 text-[0.95rem]"
+                className="enter grid grid-cols-[2rem_1fr] border-t border-line py-3 text-[0.95rem] text-ink/90"
                 style={{ '--i': 5 + i } as React.CSSProperties}
               >
-                <span className="label tabular-nums">{String(i + 1).padStart(2, '0')}</span>
+                <span className="label tabular-nums text-accent">{String(i + 1).padStart(2, '0')}</span>
                 {b}
               </li>
             ))}
           </ol>
-        )}
+
+          <div className="flex flex-wrap items-center gap-3 border-t border-line pt-4">
+            <span className="label text-muted">Rating Tiers:</span>
+            {TIERS.map((t) => (
+              <span key={t.name} className="font-label text-[0.6rem] uppercase tracking-[0.1em] text-ink/80">
+                {t.name}
+              </span>
+            ))}
+          </div>
+        </div>
       </div>
 
-      <div className="enter flex flex-col gap-7 border-t border-ink pt-8 lg:col-span-5 lg:col-start-8" style={{ '--i': 2 } as React.CSSProperties}>
+      {/* Right: High-Contrast Form Surface */}
+      <div className="flex flex-col justify-center px-6 py-12 sm:px-12 lg:col-span-6 lg:px-20 lg:py-16">
+      <div className="mx-auto flex w-full max-w-md flex-col gap-7">
       <div className="flex flex-col gap-3" role="group" aria-label="Continue with another account">
         {PROVIDERS.map((p) => (
           <button key={p.id} type="button" onClick={() => continueWith(p.id)} disabled={busy} className="btn btn-secondary btn-lg w-full">
@@ -331,13 +356,14 @@ export const AuthPage: React.FC<{ mode: 'login' | 'signup' }> = ({ mode }) => {
           </Link>
         </p>
       </form>
-      </div>
 
-      <p className="label lg:col-span-12">
+      <p className="label mt-2">
         <Link to={next} className="link">
           Continue without an account
         </Link>
       </p>
+      </div>
+      </div>
     </div>
   );
 };

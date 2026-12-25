@@ -84,7 +84,7 @@ export const LessonPage: React.FC<{ trackId: string; slug: string }> = ({ trackI
   };
 
   return (
-    <article className="grid gap-10 lg:grid-cols-12 lg:gap-14">
+    <article className="container-shell grid gap-10 py-10 lg:grid-cols-12 lg:gap-14 lg:py-14">
       {/* Margin: where this lesson sits */}
       <aside aria-label="About this lesson" className="flex flex-col gap-3 lg:sticky lg:top-32 lg:col-span-3 lg:self-start">
         <p className="label !text-accent">{track.title}</p>
