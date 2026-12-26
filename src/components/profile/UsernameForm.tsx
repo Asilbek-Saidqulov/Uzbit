@@ -70,49 +70,91 @@ export const UsernameForm: React.FC<UsernameFormProps> = ({ current, changedAt, 
   };
 
   let hint: { text: string; tone: 'muted' | 'danger' | 'ink' } = {
-    text: `3 to ${USERNAME_MAX} letters, numbers or underscores. Start with a letter.`,
+    text: `3–${USERNAME_MAX} chars · letters, numbers, or underscore`,
     tone: 'muted',
   };
   if (!change.allowed && change.nextAt) {
-    hint = { text: `You can change it again on ${change.nextAt.toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}.`, tone: 'muted' };
+    hint = {
+      text: `You can change it again on ${change.nextAt.toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}.`,
+      tone: 'muted',
+    };
   } else if (error) {
     hint = { text: error, tone: 'danger' };
   } else if (typed && !check.ok) {
     hint = { text: check.message, tone: 'danger' };
   } else if (!unchanged && check.ok) {
-    if (waiting) hint = { text: 'Checking…', tone: 'muted' };
-    else if (availability === 'taken') hint = { text: CLAIM_MESSAGES.taken, tone: 'danger' };
-    else if (availability === 'available') hint = { text: 'Available.', tone: 'ink' };
+    if (waiting) {
+      hint = { text: 'Checking availability…', tone: 'muted' };
+    } else if (availability === 'taken') {
+      hint = { text: CLAIM_MESSAGES.taken, tone: 'danger' };
+    } else if (availability === 'available') {
+      hint = { text: `Available · Shown on leaderboard · /u/${check.value}`, tone: 'ink' };
+    } else {
+      hint = { text: `Shown on leaderboard · /u/${check.value}`, tone: 'muted' };
+    }
   }
 
+  const hasError = hint.tone === 'danger';
+
   return (
-    <form onSubmit={submit} noValidate className="flex flex-col gap-3">
-      <label htmlFor="username-field" className="label">
-        Username
-      </label>
-      <div className="flex flex-wrap items-stretch gap-3">
+    <form onSubmit={submit} noValidate>
+      <div className="mb-2.5 flex items-baseline justify-between gap-2">
+        <label htmlFor="uzbit-username" className="label text-[rgb(var(--ink))]">
+          Public handle
+        </label>
+        <span className="font-mono text-[0.625rem] text-[rgb(var(--muted))]">
+          Email stays private
+        </span>
+      </div>
+
+      {/* Recessed bordered input with unmistakable @ prefix compartment */}
+      <div
+        className="flex items-stretch border transition-colors focus-within:border-[rgb(var(--accent))]"
+        style={{
+          backgroundColor: 'rgb(var(--field))',
+          borderColor: hasError ? 'rgb(var(--danger))' : 'rgb(var(--line))',
+        }}
+      >
+        <span
+          aria-hidden="true"
+          className="flex select-none items-center border-r px-3 font-mono text-sm text-[rgb(var(--muted))]"
+          style={{
+            backgroundColor: 'rgb(var(--panel) / 0.65)',
+            borderColor: 'rgb(var(--line-subtle))',
+          }}
+        >
+          @
+        </span>
+
         <input
-          id="username-field"
+          id="uzbit-username"
+          name="username"
+          type="text"
           value={value}
           onChange={(e) => {
             setValue(e.target.value);
             setError(null);
           }}
           disabled={!change.allowed || saving}
-          autoComplete="off"
+          autoComplete="username"
           autoCapitalize="none"
           spellCheck={false}
-          maxLength={40}
+          maxLength={USERNAME_MAX}
+          placeholder="your_handle"
           aria-describedby="username-hint"
-          aria-invalid={typed.length > 0 && !check.ok}
-          className="field min-w-[14rem] flex-1"
+          aria-invalid={hasError}
+          className="min-w-0 flex-1 bg-transparent px-3 py-2.5 font-mono text-sm text-[rgb(var(--ink))] placeholder:text-[rgb(var(--muted)/0.55)] focus:outline-none disabled:opacity-50"
         />
-        {change.allowed && (
-          <button type="submit" disabled={!canSave} className="btn btn-primary">
-            {saving ? 'Saving…' : current ? 'Change username' : 'Save username'}
-          </button>
-        )}
+
+        <span
+          aria-live="polite"
+          className="flex items-center pr-3 font-mono text-[0.625rem] tabular-nums text-[rgb(var(--muted))]"
+        >
+          {typed.length}/{USERNAME_MAX}
+        </span>
       </div>
+
+      {/* Validation / availability / live URL preview */}
       <AnimatePresence mode="wait" initial={false}>
         <motion.p
           key={hint.text}
@@ -122,11 +164,36 @@ export const UsernameForm: React.FC<UsernameFormProps> = ({ current, changedAt, 
           initial="initial"
           animate="enter"
           exit="exit"
-          className={`text-[0.9rem] ${hint.tone === 'danger' ? 'text-danger' : hint.tone === 'ink' ? 'text-ink' : 'text-muted'}`}
+          className="mt-2 font-mono text-[0.625rem] leading-relaxed"
+          style={{
+            color:
+              hint.tone === 'danger'
+                ? 'rgb(var(--danger))'
+                : hint.tone === 'ink'
+                  ? 'rgb(var(--ink))'
+                  : 'rgb(var(--muted))',
+          }}
         >
           {hint.text}
         </motion.p>
       </AnimatePresence>
+
+      {change.allowed && (
+        <button
+          type="submit"
+          disabled={!canSave}
+          className="btn btn-primary btn-sm mt-3 w-full justify-between disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          <span>
+            {saving
+              ? 'Saving handle…'
+              : current
+                ? 'Update handle'
+                : 'Claim handle'}
+          </span>
+          <span aria-hidden="true">→</span>
+        </button>
+      )}
     </form>
   );
 };

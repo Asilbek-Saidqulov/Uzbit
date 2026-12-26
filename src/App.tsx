@@ -317,25 +317,17 @@ export default function App() {
             Masthead (morphs into a centered floating dock with scroll ring)
             ============================================================ */}
         <header
-          className={`
-            sticky top-0 z-50
-            transition-all duration-500 ease-(--ease)
-            ${activeTab === 'overview' ? 'tone-night -mb-14' : ''}
-            ${scrolled && activeTab !== 'code'
-              ? 'sm:px-4 sm:pt-3'
+          className={`sticky top-0 z-50 transition-all duration-500 ease-(--ease) ${activeTab === 'overview' ? 'tone-night -mb-14' : ''
+            } ${scrolled && activeTab !== 'code'
+              ? 'pointer-events-none sm:px-4 sm:pt-3'
               : `h-14 border-b ${activeTab === 'overview' && !scrolled ? 'border-white/10 bg-transparent' : 'bg-canvas'} ${scrolled ? 'border-ink/25' : activeTab === 'overview' ? '' : 'border-line'}`
-            }
-          `}
+            }`}
         >
           <div
-            className={`
-              flex h-14 items-center justify-between gap-3
-              transition-all duration-500 ease-(--ease)
-              ${scrolled && activeTab !== 'code'
-                ? 'mx-auto max-w-240 border border-ink/20 bg-canvas/95 px-4 sm:px-6'
-                : 'container-shell'
-              }
-            `}
+            className={`pointer-events-auto flex h-14 items-center justify-between gap-3 transition-all duration-500 ease-(--ease) ${scrolled && activeTab !== 'code'
+              ? 'mx-auto max-w-240 border border-ink/20 bg-canvas/95 px-4 shadow-none backdrop-blur-sm sm:px-6'
+              : 'container-shell'
+              }`}
           >
 
             {/* Logo + Circular Scroll Ring */}

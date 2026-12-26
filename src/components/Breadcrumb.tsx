@@ -92,7 +92,7 @@ export const Breadcrumb: React.FC<BreadcrumbProps> = ({ activeTab, graphExpressi
           animate={{ opacity: 1, y: 0, transition: { duration: 0.34, ease: EASE_PROOF } }}
           exit={{ opacity: 0, y: -4, transition: { duration: 0.16, ease: EASE_EXIT } }}
           // Sits directly under the masthead; the colour follows the paper / night switch at the same pace as the header.
-          className="sticky top-(--header-h) z-40 border-b border-line bg-canvas transition-colors duration-500 ease-(--ease)"
+          className="relative border-b border-line bg-canvas"
         >
           <div className="container-shell flex flex-wrap items-center justify-between gap-x-6 gap-y-0">
             <nav aria-label="Breadcrumb" className="min-w-0">

@@ -162,7 +162,6 @@ export const Landing: React.FC = () => {
     { scope: rootRef },
   );
 
-  if (user) return <Navigate to={PAGE_PATHS.dashboard} replace />;
   if (loading) {
     return (
       <p role="status" className="tone-night bg-canvas label py-32 text-center text-ink">
@@ -174,12 +173,17 @@ export const Landing: React.FC = () => {
   const hasLocalProgress = doneLessons.size > 0 || attempts.length > 0;
   const next = nextIncompleteLesson((id) => doneLessons.has(id));
 
-  const primary = configured
-    ? { to: PAGE_PATHS.signup, label: 'Create a free account' }
-    : { to: PAGE_PATHS.code, label: 'Enter the Arena' };
-  const secondary = configured
-    ? { to: PAGE_PATHS.login, label: 'Log in' }
-    : { to: PAGE_PATHS.curriculum, label: 'Explore learning paths' };
+  const primary = user
+    ? { to: PAGE_PATHS.dashboard, label: 'Open Dashboard' }
+    : configured
+      ? { to: PAGE_PATHS.signup, label: 'Create a free account' }
+      : { to: PAGE_PATHS.code, label: 'Enter the Arena' };
+
+  const secondary = user
+    ? { to: PAGE_PATHS.code, label: 'Enter the Arena' }
+    : configured
+      ? { to: PAGE_PATHS.login, label: 'Log in' }
+      : { to: PAGE_PATHS.curriculum, label: 'Explore learning paths' };
 
   const languageCount = Object.keys(LANGUAGE_META).length;
   const activePlate = HERO_PLATES[plateIdx];
@@ -199,7 +203,7 @@ export const Landing: React.FC = () => {
           ===================================================================== */}
       <section
         aria-labelledby="hero-heading"
-        className="relative flex min-h-[100svh] flex-col justify-between overflow-hidden bg-[#0C0B0A] pt-14"
+        className="relative flex min-h-svh flex-col justify-between overflow-hidden bg-slate-950 pt-14"
       >
         <LivePlateCanvas
           key={activePlate.id}
@@ -213,18 +217,18 @@ export const Landing: React.FC = () => {
         {/* Readability gradient scrims */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0C0B0A]/92 via-[#0C0B0A]/62 to-[#0C0B0A]/25"
+          className="pointer-events-none absolute inset-0 bg-linear-to-r from-[#0C0B0A]/92 via-[#0C0B0A]/62 to-[#0C0B0A]/25"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-44 bg-gradient-to-t from-[#0C0B0A] to-transparent"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-44 bg-linear-to-t from-[#0C0B0A] to-transparent"
         />
 
         <div className="container-shell relative z-10 flex flex-1 flex-col justify-center gap-6 py-6 lg:py-8">
           {hasLocalProgress && (
             <aside
               aria-label="Welcome back"
-              className="hero-stagger flex w-full flex-wrap items-center justify-between gap-4 border border-line bg-[#0C0B0A]/80 px-5 py-3"
+              className="hero-stagger flex w-full flex-wrap items-center justify-between gap-4 border border-line bg-slate-950/80 px-5 py-3"
             >
               <p className="text-[0.92rem]">
                 Welcome back.{' '}
@@ -296,7 +300,7 @@ export const Landing: React.FC = () => {
         </div>
 
         {/* Bottom Architectural HUD Bar (Scroll cue + Ruler Gauge + Plate Switcher) */}
-        <div className="relative z-10 border-t border-line bg-[#0C0B0A]/85">
+        <div className="relative z-10 border-t border-line bg-slate-950/85">
           <div className="container-shell flex flex-wrap items-center justify-between gap-4 py-3.5">
             <button
               type="button"
@@ -327,9 +331,8 @@ export const Landing: React.FC = () => {
                       className="group flex h-5 items-center px-1"
                     >
                       <span
-                        className={`block transition-all duration-300 ${
-                          active ? 'h-4 w-[2px] bg-accent' : 'h-2 w-px bg-muted/50 group-hover:bg-ink'
-                        }`}
+                        className={`block transition-all duration-300 ${active ? 'h-4 w-0.5 bg-accent' : 'h-2 w-px bg-muted/50 group-hover:bg-ink'
+                          }`}
                       />
                     </button>
                   );
