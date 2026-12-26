@@ -24,6 +24,7 @@ import { TRANSITION_LAYOUT, pageVariants } from './ui/motion.ts';
 import { getLesson, getTrack, nextIncompleteLesson } from './data/mathLessons.ts';
 import { NAV_GROUPS, sectionTabsFor } from './lib/navGroups.ts';
 import { useProgressData } from './lib/ProgressProvider.tsx';
+import { BreaklineModal } from './components/BreaklineModal.tsx';
 
 import {
   fromState,
@@ -145,6 +146,7 @@ export default function App() {
   const mainRef = useRef<HTMLElement>(null);
   const progressCircleRef = useRef<SVGCircleElement>(null);
   const [indexOpen, setIndexOpen] = useState(false);
+  const [breaklineOpen, setBreaklineOpen] = useState(false);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -412,6 +414,33 @@ export default function App() {
             <div className="flex items-center gap-2">
               <button
                 type="button"
+                onClick={() => setBreaklineOpen(true)}
+                aria-label="Play Breakline"
+                title="Breakline"
+                className="group hidden h-[26px] w-[26px] cursor-pointer items-center justify-center border border-line/70 text-muted transition-colors hover:border-accent/60 hover:text-ink sm:inline-flex"
+              >
+                <svg
+                  viewBox="0 0 16 16"
+                  className="h-3.5 w-3.5"
+                  fill="none"
+                  aria-hidden="true"
+                >
+                  {/* x-axis */}
+                  <line x1="1" y1="12" x2="15" y2="12" stroke="currentColor" strokeWidth="1.2" />
+                  {/* tiny spike */}
+                  <path d="M9.5 12L11.5 8.5L13.5 12" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="miter" />
+                  {/* Uzbit cube jumping — turns vermilion on hover */}
+                  <rect
+                    x="2.5"
+                    y="4"
+                    width="4"
+                    height="4"
+                    className="fill-current transition-colors group-hover:fill-accent"
+                  />
+                </svg>
+              </button>
+              <button
+                type="button"
                 onClick={() => setIndexOpen(true)}
                 title="Open site command index (Ctrl+K or /)"
                 className="hidden items-center gap-2 border border-line px-2.5 py-1 font-label text-[0.6rem] uppercase tracking-[0.12em] text-muted transition-colors hover:border-ink/40 hover:text-ink md:inline-flex"
@@ -646,6 +675,11 @@ export default function App() {
           onClose={() => setIndexOpen(false)}
           tone={preferredTone}
           onToggleTone={changeTone}
+        />
+
+        <BreaklineModal 
+          open={breaklineOpen} 
+          onClose={() => setBreaklineOpen(false)} 
         />
 
       </div>
